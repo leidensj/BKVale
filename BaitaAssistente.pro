@@ -57,6 +57,7 @@ SOURCES += main.cpp\
   items/login.cpp \
   items/paymentpart.cpp \
   items/price.cpp \
+  items/productlabel.cpp \
   items/purchaseproduct.cpp \
   items/salary.cpp \
   items/salaryemployee.cpp \
@@ -171,7 +172,8 @@ SOURCES += main.cpp\
     tableitems/addressitem.cpp \
     tables/paymenttable.cpp \
     tables/employeehourstable.cpp \
-    tables/storeemployeestable.cpp
+    tables/storeemployeestable.cpp \
+  widgets/productlabelwidget.cpp
 
 HEADERS  += mainwindow.h \
     aboutdialog.h \
@@ -218,6 +220,7 @@ HEADERS  += mainwindow.h \
     items/login.h \
     items/paymentpart.h \
     items/price.h \
+    items/productlabel.h \
     items/purchaseproduct.h \
     items/salary.h \
     items/salaryemployee.h \
@@ -336,7 +339,8 @@ HEADERS  += mainwindow.h \
     tableitems/addressitem.h \
     tables/paymenttable.h \
     tables/employeehourstable.h \
-    tables/storeemployeestable.h
+    tables/storeemployeestable.h \
+    widgets/productlabelwidget.h
 
 FORMS    += mainwindow.ui \
   aboutdialog.ui \

@@ -13,6 +13,7 @@ class QCheckBox;
 class DatabasePicker;
 class ProductCodeTable;
 class JAddRemoveButtons;
+class ProductLabelWidget;
 
 class ProductView : public JItemView
 {
@@ -40,6 +41,7 @@ private:
   ProductCodeTable* m_tbCode;
   JAddRemoveButtons* m_btns;
   QAction* m_actUnity;
+  ProductLabelWidget* m_label;
 };
 
 #endif // PRODUCTVIEW_H

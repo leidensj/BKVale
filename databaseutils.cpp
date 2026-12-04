@@ -175,19 +175,28 @@ bool BaitaSQL::createTables(QString& error)
                           USER_SQL_TABLE_NAME "(" SQL_COLID ") ON DELETE CASCADE)");
 
   if (bSuccess)
-  bSuccess = query.exec("CREATE TABLE IF NOT EXISTS " PRODUCT_SQL_TABLE_NAME " ("
-                        SQL_COLID " SERIAL PRIMARY KEY,"
-                        PRODUCT_SQL_COL_NAM " TEXT NOT NULL UNIQUE,"
-                        PRODUCT_SQL_COL_CID " INTEGER,"
-                        PRODUCT_SQL_COL_IID " INTEGER,"
-                        PRODUCT_SQL_COL_UNI " TEXT NOT NULL,"
-                        PRODUCT_SQL_COL_DET " TEXT,"
-                        PRODUCT_SQL_COL_ATB " BOOLEAN,"
-                        PRODUCT_SQL_COL_ATS " BOOLEAN,"
-                        "FOREIGN KEY(" PRODUCT_SQL_COL_CID ") REFERENCES "
-                        CATEGORY_SQL_TABLE_NAME "(" SQL_COLID ") ON DELETE SET NULL,"
-                        "FOREIGN KEY(" PRODUCT_SQL_COL_IID ") REFERENCES "
-                        IMAGE_SQL_TABLE_NAME "(" SQL_COLID ") ON DELETE SET NULL)");
+      bSuccess = query.exec("CREATE TABLE IF NOT EXISTS " PRODUCT_SQL_TABLE_NAME " ("
+                            SQL_COLID " SERIAL PRIMARY KEY,"
+                            PRODUCT_SQL_COL_NAM " TEXT NOT NULL UNIQUE,"
+                            PRODUCT_SQL_COL_CID " INTEGER,"
+                            PRODUCT_SQL_COL_IID " INTEGER,"
+                            PRODUCT_SQL_COL_UNI " TEXT NOT NULL,"
+                            PRODUCT_SQL_COL_DET " TEXT,"
+                            PRODUCT_SQL_COL_ATB " BOOLEAN,"
+                            PRODUCT_SQL_COL_ATS " BOOLEAN,"
+                            "FOREIGN KEY(" PRODUCT_SQL_COL_CID ") REFERENCES "
+                            CATEGORY_SQL_TABLE_NAME "(" SQL_COLID ") ON DELETE SET NULL,"
+                            "FOREIGN KEY(" PRODUCT_SQL_COL_IID ") REFERENCES "
+                            IMAGE_SQL_TABLE_NAME "(" SQL_COLID ") ON DELETE SET NULL)");
+
+  if (bSuccess)
+    bSuccess = query.exec("CREATE TABLE IF NOT EXISTS " PRODUCT_LABEL_SQL_TABLE_NAME " ("
+                           SQL_COLID " SERIAL PRIMARY KEY,"
+                           PRODUCT_LABEL_SQL_COL_OID " INTEGER NOT NULL UNIQUE,"
+                           PRODUCT_LABEL_SQL_COL_LBL " BOOLEAN,"
+                           PRODUCT_LABEL_SQL_COL_STO " INTEGER,"
+                           "FOREIGN KEY(" PRODUCT_LABEL_SQL_COL_OID ") REFERENCES "
+                           PRODUCT_SQL_TABLE_NAME "(" SQL_COLID ") ON DELETE CASCADE)");
 
   if (bSuccess)
     bSuccess = query.exec("CREATE TABLE IF NOT EXISTS " FORM_SQL_TABLE_NAME " ("

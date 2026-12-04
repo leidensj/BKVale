@@ -5,6 +5,7 @@
 #include "widgets/jaddremovebuttons.h"
 #include "tables/productcodetable.h"
 #include "editors/packageeditor.h"
+#include "widgets/productlabelwidget.h"
 #include <QLayout>
 #include <QAction>
 #include <QCheckBox>
@@ -23,6 +24,7 @@ ProductView::ProductView(QWidget* parent)
   , m_tbCode(nullptr)
   , m_btns(nullptr)
   , m_actUnity(nullptr)
+  , m_label(nullptr)
 {
   m_edName = new JLineEdit(Text::Input::AlphanumericAndSpaces, true);
   m_edName->setMaxLength(PRODUCT_MAX_NAME_LENGTH);
@@ -69,6 +71,8 @@ ProductView::ProductView(QWidget* parent)
   formlayout->addRow("", m_cbBuy);
   formlayout->addRow("", m_cbSell);
 
+  m_label = new ProductLabelWidget;
+
   QFrame* tabInfoFrame = new QFrame;
   tabInfoFrame->setLayout(formlayout);
 
@@ -77,6 +81,7 @@ ProductView::ProductView(QWidget* parent)
 
   m_tab->addTab(tabInfoFrame, QIcon(":/icons/res/item.png"), tr("Produto"));
   m_tab->addTab(tabCodeFrame, QIcon(":/icons/res/barcode.png"), tr("Códigos"));
+  m_tab->addTab(m_label, QIcon(":/icons/res/label.png"), tr("Etiquetas"));
 
   setFocusWidgetOnClear(m_edName);
   clear();

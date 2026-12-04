@@ -199,5 +199,6 @@
         <file>res/salarycalc.png</file>
         <file>res/salaryformula.png</file>
         <file>res/addmitem.png</file>
+        <file>res/label.png</file>
     </qresource>
 </RCC>

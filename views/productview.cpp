@@ -72,6 +72,8 @@ ProductView::ProductView(QWidget* parent)
   formlayout->addRow("", m_cbSell);
 
   m_label = new ProductLabelWidget;
+  auto ltLabel = new QVBoxLayout;
+  ltLabel->addWidget(m_label);
 
   QFrame* tabInfoFrame = new QFrame;
   tabInfoFrame->setLayout(formlayout);
@@ -79,9 +81,12 @@ ProductView::ProductView(QWidget* parent)
   QFrame* tabCodeFrame = new QFrame;
   tabCodeFrame->setLayout(ltCode);
 
+  QFrame* tabLabel = new QFrame;
+  tabLabel->setLayout(ltLabel);
+
   m_tab->addTab(tabInfoFrame, QIcon(":/icons/res/item.png"), tr("Produto"));
   m_tab->addTab(tabCodeFrame, QIcon(":/icons/res/barcode.png"), tr("Códigos"));
-  m_tab->addTab(m_label, QIcon(":/icons/res/label.png"), tr("Etiquetas"));
+  m_tab->addTab(tabLabel, QIcon(":/icons/res/label.png"), tr("Etiquetas"));
 
   setFocusWidgetOnClear(m_edName);
   clear();
@@ -105,6 +110,7 @@ void ProductView::getItem(JItemSQL& o) const
   _o.m_category.m_id = m_categoryPicker->getFirstId();
   _o.m_image.m_id = m_imagePicker->getFirstId();
   m_tbCode->getCodes(_o.m_vCode);
+  m_label->get(_o.m_label);
 }
 
 void ProductView::setItem(const JItemSQL &o)
@@ -122,6 +128,7 @@ void ProductView::setItem(const JItemSQL &o)
   m_edUnity->setReadOnly(bNewItem);
   m_actUnity->setVisible(bNewItem);
   m_actUnity->setEnabled(bNewItem);
+  m_label->set(_o.m_label);
 }
 
 void ProductView::editUnity()

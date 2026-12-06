@@ -10,7 +10,7 @@ void ProductLabel::clear(bool bClearId)
   if (bClearId)
     m_id.clear();
   m_labeled = false;
-  m_storage == Storage::Refrigerated;
+  m_storage = Storage::Refrigerated;
   m_expiration = 0;
   m_ownerId.clear();
 }

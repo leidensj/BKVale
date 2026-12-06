@@ -5,7 +5,7 @@
 #include <QString>
 #include <QVector>
 #include "jitemsql.h"
-#include "defines.h"
+#include "productlabel.h"
 #include "category.h"
 #include <QRegularExpression>
 
@@ -65,6 +65,7 @@ struct Product : public JItemSQL
   bool m_bBuy;
   bool m_bSell;
   QVector<ProductCode> m_vCode;
+  ProductLabel m_label;
 
   QString name() const { return m_name; }
   QByteArray image() const { return m_image.m_image; }

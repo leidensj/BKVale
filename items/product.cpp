@@ -36,7 +36,7 @@ QString Package::strUnity(const QString& productUnity) const
 
 ProductCode::ProductCode(Id id)
 {
-  clear();
+  ProductCode::clear();
   m_id = id;
 }
 
@@ -117,6 +117,7 @@ void Product::clear(bool bClearId)
   m_bBuy = false;
   m_bSell = false;
   m_vCode.clear();
+  m_label.clear();
 }
 
 bool Product::operator != (const JItem& other) const
@@ -130,7 +131,8 @@ bool Product::operator != (const JItem& other) const
       m_details != another.m_details ||
       m_bBuy != another.m_bBuy ||
       m_bSell != another.m_bSell ||
-      m_vCode != another.m_vCode;
+      m_vCode != another.m_vCode ||
+      m_label != another.m_label;
 }
 
 bool Product::operator == (const JItem& other) const
@@ -176,27 +178,32 @@ bool Product::SQL_insert_proc(QSqlQuery& query) const
   query.bindValue(":_v06", m_bBuy);
   query.bindValue(":_v07", m_bSell);
 
-  bool bSuccess = query.exec();
-  if (bSuccess)
+  bool ok = query.exec();
+  if (ok)
   {
     m_id.set(query.lastInsertId().toLongLong());
     query.prepare("DELETE FROM " PRODUCT_CODE_ITEMS_SQL_TABLE_NAME
                   " WHERE " PRODUCT_CODE_ITEMS_SQL_COL_PID " = (:_v01)");
     query.bindValue(":_v01", m_id.get());
-    bSuccess = query.exec();
-    if (bSuccess)
+    ok = query.exec();
+    if (ok)
     {
       for (int i = 0; i != m_vCode.size(); ++i)
       {
         m_vCode[i].m_productId = m_id;
-        bSuccess = m_vCode[i].SQL_insert_proc(query);
-        if (!bSuccess)
+        ok = m_vCode[i].SQL_insert_proc(query);
+        if (!ok)
           break;
       }
     }
+    if (ok)
+    {
+      m_label.m_ownerId = m_id;
+      ok = m_label.SQL_insert_proc(query);
+    }
   }
 
-  return bSuccess;
+  return ok;
 }
 
 bool Product::SQL_update_proc(QSqlQuery& query) const
@@ -218,27 +225,33 @@ bool Product::SQL_update_proc(QSqlQuery& query) const
   query.bindValue(":_v05", m_details);
   query.bindValue(":_v06", m_bBuy);
   query.bindValue(":_v07", m_bSell);
-  bool bSuccess = query.exec();
+  bool ok = query.exec();
 
-  if (bSuccess)
+  if (ok)
   {
     query.prepare("DELETE FROM " PRODUCT_CODE_ITEMS_SQL_TABLE_NAME
                   " WHERE " PRODUCT_CODE_ITEMS_SQL_COL_PID " = (:_v01)");
     query.bindValue(":_v01", m_id.get());
-    bSuccess = query.exec();
-    if (bSuccess)
+    ok = query.exec();
+    if (ok)
     {
       for (int i = 0; i != m_vCode.size(); ++i)
       {
         m_vCode[i].m_productId = m_id;
-        bSuccess = m_vCode[i].SQL_insert_proc(query);
-        if (!bSuccess)
+        ok = m_vCode[i].SQL_insert_proc(query);
+        if (!ok)
           break;
       }
     }
+    ok = ProductLabel::SQL_remove_by_owner_id_proc(query, m_id);
+    if (ok)
+    {
+      m_label.m_ownerId = m_id;
+      ok = m_label.SQL_insert_proc(query);
+    }
   }
 
-  return bSuccess;
+  return ok;
 }
 
 bool Product::SQL_select_proc(QSqlQuery& query, QString& error)
@@ -256,8 +269,8 @@ bool Product::SQL_select_proc(QSqlQuery& query, QString& error)
                 " FROM " PRODUCT_SQL_TABLE_NAME
                 " WHERE " SQL_COLID " = (:_v00)");
   query.bindValue(":_v00", m_id.get());
-  bool bSuccess = query.exec();
-  if (bSuccess)
+  bool ok = query.exec();
+  if (ok)
   {
     if (query.next())
     {
@@ -270,21 +283,21 @@ bool Product::SQL_select_proc(QSqlQuery& query, QString& error)
       m_bSell = query.value(6).toBool();
 
       QString error2;
-      if (bSuccess && m_image.m_id.isValid())
-        bSuccess = m_image.SQL_select_proc(query, error2);
+      if (ok && m_image.m_id.isValid())
+        ok = m_image.SQL_select_proc(query, error2);
 
-      if (bSuccess && m_category.m_id.isValid())
-        bSuccess = m_category.SQL_select_proc(query, error);
+      if (ok && m_category.m_id.isValid())
+        ok = m_category.SQL_select_proc(query, error);
 
-      if (bSuccess)
+      if (ok)
       {
         query.prepare("SELECT "
                       PRODUCT_CODE_ITEMS_SQL_COL_COD
                       " FROM " PRODUCT_CODE_ITEMS_SQL_TABLE_NAME
                       " WHERE " PRODUCT_CODE_ITEMS_SQL_COL_PID " = (:_v01)");
         query.bindValue(":_v01", m_id.get());
-        bSuccess = query.exec();
-        if (bSuccess)
+        ok = query.exec();
+        if (ok)
         {
           while (query.next())
           {
@@ -294,10 +307,15 @@ bool Product::SQL_select_proc(QSqlQuery& query, QString& error)
           }
         }
       }
+      if (ok)
+      {
+        m_label.m_ownerId = m_id;
+        ok = m_label.SQL_select_proc(query, error);
+      }
     }
   }
 
-  return bSuccess;
+  return ok;
 }
 
 bool Product::SQL_remove_proc(QSqlQuery& query) const

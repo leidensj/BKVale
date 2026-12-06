@@ -39,6 +39,7 @@ namespace Functionality
     Salary,
     SalaryFormula,
     SalaryCalculator,
+    Labels,
     _END,
   };
 

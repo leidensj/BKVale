@@ -23,6 +23,7 @@ SOURCES += main.cpp\
   controls/databaseselector.cpp \
   controls/databaseviewer.cpp \
   controls/imageviewer.cpp \
+  controls/labelprinter.cpp \
   controls/logindialog.cpp \
   controls/pincodedialog.cpp \
   controls/postitdialog.cpp \
@@ -185,6 +186,7 @@ HEADERS  += mainwindow.h \
     controls/databaseselector.h \
     controls/databaseviewer.h \
     controls/imageviewer.h \
+    controls/labelprinter.h \
     controls/logindialog.h \
     controls/pincodedialog.h \
     controls/postitdialog.h \

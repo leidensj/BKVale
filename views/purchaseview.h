@@ -4,7 +4,6 @@
 #include <QFrame>
 #include <QStringList>
 #include "items/purchase.h"
-#include "items/employee.h"
 #include "jitemview.h"
 
 #define MAX_ITEMS 100

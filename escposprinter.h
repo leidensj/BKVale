@@ -30,8 +30,8 @@ private:
   int m_port;
   bool m_bema;
 
-  QTcpSocket *m_tcpSocket = nullptr;
-  QFile *m_usbFile = nullptr;
+  QTcpSocket* m_tcpSocket = nullptr;
+  QFile* m_usbFile = nullptr;
 };
 
 

@@ -195,6 +195,7 @@ bool BaitaSQL::createTables(QString& error)
                            PRODUCT_LABEL_SQL_COL_OID " INTEGER NOT NULL UNIQUE,"
                            PRODUCT_LABEL_SQL_COL_LBL " BOOLEAN,"
                            PRODUCT_LABEL_SQL_COL_STO " INTEGER,"
+                           PRODUCT_LABEL_SQL_COL_EXP " INTEGER,"
                            "FOREIGN KEY(" PRODUCT_LABEL_SQL_COL_OID ") REFERENCES "
                            PRODUCT_SQL_TABLE_NAME "(" SQL_COLID ") ON DELETE CASCADE)");
 

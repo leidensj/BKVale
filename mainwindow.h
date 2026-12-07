@@ -94,6 +94,7 @@ private slots:
   void openCalculatorDialog();
   void openPostItDialog();
   void openSalaryCalculatorDialog();
+  void openLabelPrinter();
   void about();
 };
 

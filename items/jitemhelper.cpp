@@ -208,6 +208,8 @@ QString JItemHelper::text(Functionality::Idx idx)
       return "Fórmula de Salário";
     case Functionality::Idx::SalaryCalculator:
       return "Calculadora de Salário";
+    case Functionality::Idx::LabelPrinter:
+      return "Impressora de Etiquetas";
     case Functionality::Idx::_END:
     default:
       return "ERRO! Item não encontrado";
@@ -283,6 +285,8 @@ QString JItemHelper::icon(Functionality::Idx idx)
       return ":/icons/res/salaryformula.png";
     case Functionality::Idx::SalaryCalculator:
       return ":/icons/res/salarycalc.png";
+    case Functionality::Idx::LabelPrinter:
+      return ":/icons/res/label.png";
     case Functionality::Idx::_END:
     default:
       return "ERRO! Item não encontrado";

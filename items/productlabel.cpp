@@ -1,5 +1,16 @@
 #include "productlabel.h"
 
+QString ProductLabel::st_StorageToString(const Storage s)
+{
+  switch (s)
+  {
+    case Storage::Refrigerated: return "Refrigerado";
+    case Storage::Frozen: return "Congelado";
+    case Storage::Room: return "Ambiente";
+    default: return "";
+  }
+}
+
 ProductLabel::ProductLabel()
 {
   ProductLabel::clear();
@@ -35,16 +46,17 @@ bool ProductLabel::operator ==(const JItem& other) const
 
 bool ProductLabel::SQL_insert_proc(QSqlQuery& query) const
 {
-  query.prepare("INSERT INTO " PRODUCT_LABEL_SQL_TABLE_NAME " ("
-                 PRODUCT_LABEL_SQL_COL_OID ","
-                 PRODUCT_LABEL_SQL_COL_LBL ","
-                 PRODUCT_LABEL_SQL_COL_STO ","
-                 PRODUCT_LABEL_SQL_COL_EXP
-                 ") VALUES ("
-                 "(:_v01),"
-                 "(:_v02),"
-                 "(:_v03),"
-                 "(:_v04))");
+  QString q = "INSERT INTO " PRODUCT_LABEL_SQL_TABLE_NAME " ("
+                PRODUCT_LABEL_SQL_COL_OID ","
+                PRODUCT_LABEL_SQL_COL_LBL ","
+                PRODUCT_LABEL_SQL_COL_STO ","
+                PRODUCT_LABEL_SQL_COL_EXP
+                ") VALUES ("
+                "(:_v01),"
+                "(:_v02),"
+                "(:_v03),"
+                "(:_v04))";
+  query.prepare(q);
   query.bindValue(":_v01", m_ownerId.get());
   query.bindValue(":_v02", m_labeled);
   query.bindValue(":_v03", (int)m_storage);

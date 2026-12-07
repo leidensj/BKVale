@@ -18,6 +18,8 @@ public:
   explicit LabelPrinter(QWidget* parent = nullptr);
 
 private slots:
+  void dateChanged();
+  void productChanged();
   void updateControls();
   void print();
 
@@ -28,6 +30,9 @@ private:
   DatabasePicker* m_product;
   QDateEdit* m_date;
   QDateEdit* m_expiration;
+  QRadioButton* m_refrigerated;
+  QRadioButton* m_frozen;
+  QRadioButton* m_room;
   JSpinBox* m_copies;
   QPushButton* m_print;
 };

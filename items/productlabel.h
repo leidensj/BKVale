@@ -24,6 +24,8 @@ struct ProductLabel : public JSubItemSQL
   static bool SQL_select_by_owner_id_proc(QSqlQuery& query, Id ownerId, ProductLabel& o, QString& error);
   static bool SQL_remove_by_owner_id_proc(QSqlQuery& query, Id ownerId);
 
+  static QString st_StorageToString(const Storage s);
+
   bool m_labeled;
   int m_expiration;
   Storage m_storage;

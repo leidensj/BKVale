@@ -14,6 +14,7 @@
 #include "controls/databaseviewer.h"
 #include "controls/timecarddialog.h"
 #include "controls/couponredeemer.h"
+#include "controls/labelprinter.h"
 #include "controls/postitdialog.h"
 #include "controls/salarycalculator.h"
 
@@ -153,6 +154,7 @@ Baita::Baita(QWidget *parent)
   m_actions[Functionality::Idx::Salary] = ui->actionSalaries;
   m_actions[Functionality::Idx::SalaryFormula] = ui->actionSalaryFormula;
   m_actions[Functionality::Idx::SalaryCalculator] = ui->actionSalaryCalculator;
+  m_actions[Functionality::Idx::LabelPrinter] = ui->actionLabelPrinter;
 
   connect(ui->actionSettings, SIGNAL(triggered(bool)), this, SLOT(openSettingsDialog()));
   connect(m_purchase, SIGNAL(changedSignal()), this, SLOT(updateControls()));
@@ -184,6 +186,7 @@ Baita::Baita(QWidget *parent)
   connect(ui->actionSalaries, SIGNAL(triggered(bool)), this, SLOT(openJItemSQLDialog()));
   connect(ui->actionSalaryFormula, SIGNAL(triggered(bool)), this, SLOT(openJItemSQLDialog()));
   connect(ui->actionSalaryCalculator, SIGNAL(triggered(bool)), this, SLOT(openSalaryCalculatorDialog()));
+  connect(ui->actionLabelPrinter, SIGNAL(triggered(bool)), this, SLOT(openLabelPrinter()));
 
   connect(ui->actionLogged, SIGNAL(triggered(bool)), this, SLOT(openLoggedDialog()));
   connect(ui->actionAbout, SIGNAL(triggered(bool)), this, SLOT(about()));
@@ -384,6 +387,12 @@ void Baita::openPostItDialog()
 void Baita::openSalaryCalculatorDialog()
 {
   SalaryCalculator dlg(this);
+  dlg.exec();
+}
+
+void Baita::openLabelPrinter()
+{
+  LabelPrinter dlg(this);
   dlg.exec();
 }
 

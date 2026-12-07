@@ -308,10 +308,7 @@ bool Product::SQL_select_proc(QSqlQuery& query, QString& error)
         }
       }
       if (ok)
-      {
-        m_label.m_ownerId = m_id;
-        ok = m_label.SQL_select_proc(query, error);
-      }
+        ok = ProductLabel::SQL_select_by_owner_id_proc(query, m_id, m_label, error);
     }
   }
 

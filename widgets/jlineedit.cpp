@@ -1,6 +1,7 @@
 #include "jlineedit.h"
 #include "libraries/tinyexpr.h"
 #include "jregexpvalidator.h"
+#include "tecladovirtual.h"
 #include <limits>
 
 JLineEdit::JLineEdit(Text::Input input, bool bToUpper, QWidget* parent)
@@ -48,6 +49,26 @@ void JLineEdit::keyPressEvent(QKeyEvent *event)
     default:
       QLineEdit::keyPressEvent(event);
   }
+}
+
+void JLineEdit::mousePressEvent(QMouseEvent *event)
+{
+  if (event->button() == Qt::LeftButton)
+    emit clickedSignal();
+  QLineEdit::mousePressEvent(event);
+}
+
+void JLineEdit::setTouchscreenMode()
+{
+  setReadOnly(true);
+  connect(this, &JLineEdit::clickedSignal, this, [this]()
+  { TecladoVirtual tv;
+    if (tv.exec())
+    {
+      setText(tv.getText());
+      emit textEdited(text());
+    }
+  });
 }
 
 JExpLineEdit::JExpLineEdit(Data::Type type, QWidget* parent)

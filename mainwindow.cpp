@@ -154,7 +154,7 @@ Baita::Baita(QWidget *parent)
   m_actions[Functionality::Idx::Salary] = ui->actionSalaries;
   m_actions[Functionality::Idx::SalaryFormula] = ui->actionSalaryFormula;
   m_actions[Functionality::Idx::SalaryCalculator] = ui->actionSalaryCalculator;
-  m_actions[Functionality::Idx::LabelPrinter] = ui->actionLabelPrinter;
+  m_actions[Functionality::Idx::ProductLabel] = ui->actionLabelPrinter;
 
   connect(ui->actionSettings, SIGNAL(triggered(bool)), this, SLOT(openSettingsDialog()));
   connect(m_purchase, SIGNAL(changedSignal()), this, SLOT(updateControls()));

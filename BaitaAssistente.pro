@@ -22,11 +22,13 @@ SOURCES += main.cpp\
   controls/databasepicker.cpp \
   controls/databaseselector.cpp \
   controls/databaseviewer.cpp \
+  controls/etiquetavalidade.cpp \
   controls/imageviewer.cpp \
   controls/labelprinter.cpp \
   controls/logindialog.cpp \
   controls/pincodedialog.cpp \
   controls/postitdialog.cpp \
+  controls/previaetiqueta.cpp \
   controls/report.cpp \
   controls/salarycalculator.cpp \
   controls/shopwidget.cpp \
@@ -73,6 +75,7 @@ SOURCES += main.cpp\
   models/couponmodel.cpp \
   models/inventorymodel.cpp \
   models/loginmodel.cpp \
+  models/productlabelmodel.cpp \
   models/salaryformulamodel.cpp \
   models/salarymodel.cpp \
   models/sectormodel.cpp \
@@ -174,7 +177,8 @@ SOURCES += main.cpp\
     tables/paymenttable.cpp \
     tables/employeehourstable.cpp \
     tables/storeemployeestable.cpp \
-  widgets/productlabelwidget.cpp
+  widgets/productlabelwidget.cpp \
+  widgets/tecladovirtual.cpp
 
 HEADERS  += mainwindow.h \
     aboutdialog.h \
@@ -185,11 +189,13 @@ HEADERS  += mainwindow.h \
     controls/databasepicker.h \
     controls/databaseselector.h \
     controls/databaseviewer.h \
+    controls/etiquetavalidade.h \
     controls/imageviewer.h \
     controls/labelprinter.h \
     controls/logindialog.h \
     controls/pincodedialog.h \
     controls/postitdialog.h \
+    controls/previaetiqueta.h \
     controls/report.h \
     controls/salarycalculator.h \
     controls/shopwidget.h \
@@ -236,6 +242,7 @@ HEADERS  += mainwindow.h \
     models/couponmodel.h \
     models/inventorymodel.h \
     models/loginmodel.h \
+    models/productlabelmodel.h \
     models/salaryformulamodel.h \
     models/salarymodel.h \
     models/sectormodel.h \
@@ -342,7 +349,8 @@ HEADERS  += mainwindow.h \
     tables/paymenttable.h \
     tables/employeehourstable.h \
     tables/storeemployeestable.h \
-    widgets/productlabelwidget.h
+    widgets/productlabelwidget.h \
+    widgets/tecladovirtual.h
 
 FORMS    += mainwindow.ui \
   aboutdialog.ui \

@@ -13,9 +13,11 @@ class JLineEdit : public QLineEdit
 public:
   explicit JLineEdit(Text::Input input, bool bToUpper, QWidget* parent = nullptr);
   void setArrowsAndEnterAsTab(bool b);
+  void setTouchscreenMode();
 
 protected:
   void keyPressEvent(QKeyEvent *event);
+  void mousePressEvent(QMouseEvent *event) override;
 
 private:
   const bool m_bToUpper;
@@ -26,6 +28,7 @@ signals:
   void keyDownSignal();
   void keyUpSignal();
   void deleteSignal();
+  void clickedSignal();
 };
 
 class JExpLineEdit : public JLineEdit

@@ -52,6 +52,8 @@ QString Functionality::idxToTableName(Idx idx)
       return SALARY_SQL_TABLE_NAME;
     case Idx::SalaryFormula:
       return SALARY_FORMULA_SQL_TABLE_NAME;
+    case Idx::ProductLabel:
+      return PRODUCT_LABEL_SQL_TABLE_NAME;
     default:
       return "";
   }
@@ -103,6 +105,8 @@ Functionality::Idx Functionality::tableNameToIdx(const QString& tableName)
     return Idx::Salary;
   if (tableName == SALARY_FORMULA_SQL_TABLE_NAME)
     return Idx::SalaryFormula;
+  if (tableName == PRODUCT_LABEL_SQL_TABLE_NAME)
+    return Idx::ProductLabel;
   return Idx::_END;
 }
 

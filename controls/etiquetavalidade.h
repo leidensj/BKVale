@@ -1,0 +1,142 @@
+#pragma once
+
+#include <QByteArray>
+#include <QDate>
+#include <QList>
+#include <QObject>
+#include <QQueue>
+#include <QString>
+#include <QTcpSocket>
+#include <QTimer>
+#include <cmath>
+#include <optional>
+
+// Um item do desenho da etiqueta, em pontos (8 pontos = 1 mm, 203 dpi).
+// A mesma lista é usada para gerar o ZPL, o PPLB e a pré-visualização,
+// então a prévia sempre mostra o mesmo layout que vai para a impressora.
+struct ElementoEtiqueta
+{
+    enum class Tipo { Caixa, Texto };
+    Tipo tipo = Tipo::Texto;
+    int x = 0, y = 0;
+    int largura = 0;        // Caixa: largura. Texto: largura do bloco (0 = sem bloco)
+    int altura = 0;         // Caixa: altura. Texto: altura da fonte
+    QString texto;
+    int linhas = 1;         // máximo de linhas (quebra automática)
+    bool centralizado = false;
+    bool reverso = false;   // texto branco sobre preto (^FR)
+};
+
+// Dados de uma etiqueta de validade.
+struct EtiquetaValidade
+{
+    enum class Armazenamento { Resfriado, Congelado, Ambiente };
+
+    QString produto;
+    Armazenamento armazenamento = Armazenamento::Resfriado;
+    QString temperatura;              // vazio = usa o padrão do armazenamento
+    QDate manipulacao = QDate::currentDate();
+    int diasValidade = -1;            // -1 = usa o padrão do armazenamento
+    std::optional<QDate> validadeManual; // se preenchido, ignora diasValidade
+    QString lote;                     // opcional
+    QString responsavel;
+    QString empresa;                  // opcional, sai pequeno no rodapé
+    int copias = 1;
+
+    // Padrões sugeridos (ajuste conforme o manual de boas práticas)
+    static QString temperaturaPadrao(Armazenamento a);
+    static int diasPadrao(Armazenamento a);
+    static QString nomeArmazenamento(Armazenamento a);
+
+    QString textoTemperatura() const;
+    QDate validade() const;
+    QString cabecalho() const; // ex.: "CONGELADO  -18 °C"
+
+    // Tamanho da etiqueta 70 x 50 mm em pontos
+    static constexpr int larguraPontos = 560;
+    static constexpr int alturaPontos = 400;
+    static constexpr int pontosPorMm = 8;
+
+    // Layout da etiqueta (fonte única para impressão e prévia)
+    QList<ElementoEtiqueta> elementos() const;
+};
+
+// Gera o código da etiqueta 70x50 mm (203 dpi) e envia para a impressora
+// por rede (RAW, porta 9100), sem travar a interface.
+class ImpressoraEtiquetas : public QObject
+{
+    Q_OBJECT
+public:
+    enum class Linguagem { ZPL, PPLB };
+
+    explicit ImpressoraEtiquetas(QObject *parent = nullptr);
+    ~ImpressoraEtiquetas() override;
+
+    void setEndereco(const QString &host, quint16 porta = 9100);
+    void setLinguagem(Linguagem l) { m_linguagem = l; }
+    // true: envia acentos em UTF-8 (^CI28). false: remove acentos.
+    // Use false se a impressora imprimir caracteres estranhos.
+    void setUsarUtf8(bool v) { m_utf8 = v; }
+    // Ajuste fino de posição, em PONTOS (8 pontos = 1 mm). Aceita valores negativos.
+    //   y negativo = sobe o desenho; y positivo = desce.
+    //   x negativo = vai para a esquerda; x positivo = vai para a direita.
+    void setAjustePontos(int x, int y) { m_ajusteX = x; m_ajusteY = y; }
+    void setAjusteMm(double x, double y)
+    { setAjustePontos(int(std::lround(x * 8)), int(std::lround(y * 8))); }
+    // Espaço entre as etiquetas (gap) em mm. Padrão 3 mm.
+    void setGapMm(double mm) { m_gapMm = mm; }
+
+    // Faz a impressora medir as etiquetas (sensor de gap). Avança algumas etiquetas.
+    void calibrar();
+    void setTimeoutMs(int ms) { m_timer.setInterval(ms); }
+
+    bool ocupada() const { return m_enviando || !m_fila.isEmpty(); }
+
+    // Coloca a etiqueta na fila e envia. Resultado vem pelos sinais.
+    // IMPORTANTE: o objeto precisa continuar existindo até o sinal chegar
+    // (deixe como membro da janela, não como variável local no slot).
+    void imprimir(const EtiquetaValidade &e);
+
+    // Envia e ESPERA terminar (trava a tela por até alguns segundos).
+    // Útil para teste ou se preferir algo simples. Retorna false e preenche mensagemErro se falhar.
+    bool imprimirAgora(const EtiquetaValidade &e, QString *mensagemErro = nullptr);
+
+    // Envia bytes quaisquer para host:porta e espera terminar (usado no teste)
+    static bool enviarBruto(const QString &host, quint16 porta, const QByteArray &dados,
+                            QString *mensagemErro = nullptr, int timeoutMs = 5000);
+
+    // Só gera o código (útil para salvar em arquivo ou testar)
+    QByteArray gerarZpl(const EtiquetaValidade &e) const;
+    QByteArray gerarPplb(const EtiquetaValidade &e) const;
+    QByteArray gerar(const EtiquetaValidade &e) const;
+
+    static QString semAcentos(const QString &s);
+
+signals:
+    void impressaoEnviada();          // uma etiqueta (com suas cópias) foi entregue
+    void erro(const QString &mensagem);
+    void log(const QString &mensagem);   // cada etapa do envio (também vai para o qInfo)
+
+private:
+    void enviarProxima();
+    void falhar(const QString &msg);
+    void concluir();
+    void registrar(const QString &msg);
+
+    QTcpSocket m_socket;
+    QTimer m_timer;
+    QQueue<QByteArray> m_fila;
+    QByteArray m_atual;
+    bool m_enviando = false;
+    qint64 m_enviados = 0;
+    quint64 m_job = 0;
+    int m_esperaAntesDeFechar = 300; // ms
+    QString m_host;
+    quint16 m_porta = 9100;
+    Linguagem m_linguagem = Linguagem::ZPL;
+    bool m_utf8 = true;
+    int m_ajusteX = 0, m_ajusteY = 0;  // em pontos
+    double m_gapMm = 3.0;
+
+    QList<ElementoEtiqueta> elementosAjustados(const EtiquetaValidade &e) const;
+};

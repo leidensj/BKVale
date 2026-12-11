@@ -200,5 +200,6 @@
         <file>res/salaryformula.png</file>
         <file>res/addmitem.png</file>
         <file>res/label.png</file>
+        <file>res/labelprinter.png</file>
     </qresource>
 </RCC>

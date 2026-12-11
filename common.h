@@ -39,7 +39,7 @@ namespace Functionality
     Salary,
     SalaryFormula,
     SalaryCalculator,
-    LabelPrinter,
+    ProductLabel,
     _END,
   };
 

@@ -2,13 +2,16 @@
 #define LABELPRINTER_H
 
 #include <QDialog>
+#include "etiquetavalidade.h"
 
 class DatabasePicker;
-class QDateEdit;
+class JDateEdit;
 class QDialogButtonBox;
 class QRadioButton;
 class JSpinBox;
 class QPushButton;
+class JLineEdit;
+class PreviaEtiqueta;
 
 class LabelPrinter : public QDialog
 {
@@ -16,6 +19,7 @@ class LabelPrinter : public QDialog
 
 public:
   explicit LabelPrinter(QWidget* parent = nullptr);
+  void getEtiqueta(EtiquetaValidade& e);
 
 private slots:
   void dateChanged();
@@ -28,13 +32,16 @@ protected:
 
 private:
   DatabasePicker* m_product;
-  QDateEdit* m_date;
-  QDateEdit* m_expiration;
+  JDateEdit* m_date;
+  JDateEdit* m_expiration;
   QRadioButton* m_refrigerated;
   QRadioButton* m_frozen;
   QRadioButton* m_room;
   JSpinBox* m_copies;
+  JLineEdit* m_name;
   QPushButton* m_print;
+  PreviaEtiqueta* m_previa;
+  ImpressoraEtiquetas m_printer;
 };
 
 #endif // LABELPRINTER_H

@@ -2,12 +2,16 @@
 #include "items/product.h"
 #include "controls/databasepicker.h"
 #include "widgets/jspinbox.h"
-#include <QDateEdit>
+#include "widgets/jlineedit.h"
+#include "widgets/jdateedit.h"
 #include <QFormLayout>
 #include <QRadioButton>
 #include <QLabel>
 #include <QMessageBox>
 #include <QPushButton>
+
+#include "etiquetavalidade.h"
+#include "previaetiqueta.h"
 
 LabelPrinter::LabelPrinter(QWidget* parent)
   : QDialog(parent)
@@ -18,16 +22,19 @@ LabelPrinter::LabelPrinter(QWidget* parent)
   , m_frozen(nullptr)
   , m_room(nullptr)
   , m_copies(nullptr)
+  , m_name(nullptr)
   , m_print(nullptr)
+  , m_previa(nullptr)
 {
   setWindowFlags(Qt::Window);
   setWindowTitle(tr("Etiquetas"));
   setWindowIcon(QIcon(":/icons/res/label.png"));
-  m_product = new DatabasePicker(PRODUCT_SQL_TABLE_NAME);
-  m_date = new QDateEdit(QDate::currentDate());
-  m_date->setDisplayFormat("dd/MM/yyyy");
-  m_expiration = new QDateEdit(QDate::currentDate());
-  m_expiration->setDisplayFormat("dd/MM/yyyy");
+  m_product = new DatabasePicker(PRODUCT_LABEL_SQL_TABLE_NAME);
+  m_product->getViewer()->setFixedFilter(PRODUCT_LABEL_SQL_TABLE_NAME "." PRODUCT_LABEL_SQL_COL_LBL " = TRUE");
+  m_date = new JDateEdit;
+  m_date->setCalendarPopup(true);
+  m_expiration = new JDateEdit;
+  m_expiration->setCalendarPopup(true);
 
   m_refrigerated = new QRadioButton(ProductLabel::st_StorageToString(ProductLabel::Storage::Refrigerated));
   m_frozen = new QRadioButton(ProductLabel::st_StorageToString(ProductLabel::Storage::Frozen));
@@ -43,31 +50,45 @@ LabelPrinter::LabelPrinter(QWidget* parent)
   m_copies->setMinimum(1);
   m_copies->setMaximum(99);
 
+  m_name = new JLineEdit(Text::Input::AlphanumericAndSpaces, true);
+  m_name->setTouchscreenMode();
+
   QFormLayout* flt = new QFormLayout;
   flt->addRow(tr("Produto:"), m_product);
   flt->addRow(tr("Data:"), m_date);
   flt->addRow(tr("Válido até:"), m_expiration);
   flt->addRow(tr("Armazenamento"), ltstorage);
   flt->addRow(tr("Cópias:"), m_copies);
+  flt->addRow(tr("Responsável:"), m_name);
 
   m_print = new QPushButton(QIcon(":/icons/res/printer.png"), tr("Imprimir"));
   m_print->setFlat(true);
   m_print->setIconSize(QSize(24, 24));
 
+  m_previa = new PreviaEtiqueta;
+
   QHBoxLayout* btnlt = new QHBoxLayout;
   btnlt->setAlignment(Qt::AlignLeft);
   btnlt->addWidget(m_print);
 
-  QVBoxLayout* ltMain = new QVBoxLayout;
-  ltMain->addLayout(flt);
-  ltMain->addWidget(m_print);
-  setLayout(ltMain);
+  QVBoxLayout* ltmain = new QVBoxLayout;
+  ltmain->addLayout(flt);
+  ltmain->addWidget(m_previa);
+  ltmain->addWidget(m_print);
+  ltmain->setAlignment(Qt::AlignTop);
+  setLayout(ltmain);
 
   connect(m_product, SIGNAL(changedSignal()), this, SLOT(productChanged()));
   connect(m_date, SIGNAL(dateChanged(const QDate&)), this, SLOT(dateChanged()));
   connect(m_expiration, SIGNAL(dateChanged(const QDate&)), this, SLOT(updateControls()));
+  connect(m_name, SIGNAL(textEdited(const QString&)), this, SLOT(updateControls()));
+  connect(m_refrigerated, SIGNAL(clicked(bool)), this, SLOT(updateControls()));
+  connect(m_frozen, SIGNAL(clicked(bool)), this, SLOT(updateControls()));
+  connect(m_room, SIGNAL(clicked(bool)), this, SLOT(updateControls()));
   connect(m_print, SIGNAL(clicked(bool)), this, SLOT(print()));
   updateControls();
+  m_printer.setLinguagem(ImpressoraEtiquetas::Linguagem::PPLB);
+  m_printer.setEndereco("192.168.0.252", 9100);
 }
 
 void LabelPrinter::productChanged()
@@ -79,9 +100,17 @@ void LabelPrinter::productChanged()
     QString error;
     if (o.SQL_select(error))
     {
+      m_date->setDate(QDate::currentDate());
       m_expiration->setDate(m_date->date().addDays(o.m_label.m_expiration));
+      switch (o.m_label.m_storage)
+      {
+        case ProductLabel::Storage::Refrigerated: m_refrigerated->setChecked(true); break;
+        case ProductLabel::Storage::Frozen: m_frozen->setChecked(true); break;
+        case ProductLabel::Storage::Room: m_room->setChecked(true); break;
+      }
     }
   }
+  updateControls();
 }
 
 void LabelPrinter::dateChanged()
@@ -94,13 +123,36 @@ void LabelPrinter::dateChanged()
 
 void LabelPrinter::updateControls()
 {
-  bool ok = m_product->getFirstId().isValid() && m_date->date() <= m_expiration->date();
+  bool ok = m_product->getFirstId().isValid() && m_date->date() <= m_expiration->date() && !m_name->text().isEmpty();
   m_print->setEnabled(ok);
+  EtiquetaValidade e;
+  getEtiqueta(e);
+  m_previa->setEtiqueta(e);
+}
+
+void LabelPrinter::getEtiqueta(EtiquetaValidade& e)
+{
+  e.produto = m_product->getFirstName();
+  if (m_refrigerated->isChecked())
+    e.armazenamento = EtiquetaValidade::Armazenamento::Resfriado;
+  else if (m_frozen->isChecked())
+    e.armazenamento = EtiquetaValidade::Armazenamento::Congelado;
+  if (m_room->isChecked())
+    e.armazenamento = EtiquetaValidade::Armazenamento::Ambiente;
+  e.manipulacao = m_date->date();
+  e.validadeManual = m_expiration->date();
+  // e.diasValidade = 60;                          // para mudar os dias
+  e.lote = QStringLiteral("L-1210");
+  e.responsavel = m_name->text();
+  e.copias = m_copies->value();
+  e.empresa = "BK Restaurante e Lancheria LTDA";
 }
 
 void LabelPrinter::print()
 {
-  // TODO
+  EtiquetaValidade e;
+  getEtiqueta(e);
+  m_printer.imprimir(e);
 }
 
 void LabelPrinter::closeEvent(QCloseEvent* event)

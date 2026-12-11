@@ -48,6 +48,7 @@
 #include "models/cashclosingmodel.h"
 #include "models/salarymodel.h"
 #include "models/salaryformulamodel.h"
+#include "models/productlabelmodel.h"
 
 #include "views/categoryview.h"
 #include "views/employeeview.h"
@@ -114,8 +115,10 @@ JItemSQL* JItemHelper::create(const QString& tableName)
     return new CashClosing;
   if (tableName == SALARY_SQL_TABLE_NAME)
     return new Salary;
-if (tableName == SALARY_FORMULA_SQL_TABLE_NAME)
+  if (tableName == SALARY_FORMULA_SQL_TABLE_NAME)
     return new SalaryFormula;
+  if (tableName == PRODUCT_LABEL_SQL_TABLE_NAME)
+    return new Product; // return product, label is part of it
   return nullptr;
 }
 
@@ -208,8 +211,8 @@ QString JItemHelper::text(Functionality::Idx idx)
       return "Fórmula de Salário";
     case Functionality::Idx::SalaryCalculator:
       return "Calculadora de Salário";
-    case Functionality::Idx::LabelPrinter:
-      return "Impressora de Etiquetas";
+    case Functionality::Idx::ProductLabel:
+      return "Etiquetas";
     case Functionality::Idx::_END:
     default:
       return "ERRO! Item não encontrado";
@@ -285,7 +288,7 @@ QString JItemHelper::icon(Functionality::Idx idx)
       return ":/icons/res/salaryformula.png";
     case Functionality::Idx::SalaryCalculator:
       return ":/icons/res/salarycalc.png";
-    case Functionality::Idx::LabelPrinter:
+    case Functionality::Idx::ProductLabel:
       return ":/icons/res/label.png";
     case Functionality::Idx::_END:
     default:
@@ -344,6 +347,8 @@ JModel* JItemHelper::model(const QString& tableName, QObject* parent)
     return new SalaryModel(parent);
   if (tableName == SALARY_FORMULA_SQL_TABLE_NAME)
     return new SalaryFormulaModel(parent);
+  if (tableName == PRODUCT_LABEL_SQL_TABLE_NAME)
+    return new ProductLabelModel(parent);
   return nullptr;
 }
 

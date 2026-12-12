@@ -1,6 +1,5 @@
 #include "previaetiqueta.h"
 
-#include <QDialogButtonBox>
 #include <QFontMetricsF>
 #include <QPainter>
 #include <QPushButton>
@@ -26,9 +25,9 @@ QStringList quebrar(const QString &texto, const QFontMetricsF &fm, double largur
 // Desenha a etiqueta dentro de 'alvo' a partir de EtiquetaValidade::elementos()
 void desenhar(QPainter &p, const QRectF &alvo, const EtiquetaValidade &e)
 {
-    const double W = EtiquetaValidade::larguraPontos, H = EtiquetaValidade::alturaPontos;
+    const double W = e.larguraPontos(), H = e.alturaPontos();
     p.save();
-    // A partir daqui tudo é em pontos da impressora (560 x 320)
+    // A partir daqui tudo é em pontos da impressora
     p.translate(alvo.topLeft());
     p.scale(alvo.width() / W, alvo.height() / H);
     const QRectF fundo(0, 0, W, H);
@@ -73,7 +72,7 @@ public:
         setMinimumSize(280, 160);
         setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     }
-    QSize sizeHint() const override { return {576, 336}; }
+    QSize sizeHint() const override { return {576, 416}; }
 
     EtiquetaValidade etiqueta;
 
@@ -85,8 +84,8 @@ protected:
         p.setRenderHint(QPainter::TextAntialiasing);
         p.fillRect(rect(), palette().window());
 
-        // Encaixa 70x40 na área, mantendo a proporção
-        const double W = EtiquetaValidade::larguraPontos, H = EtiquetaValidade::alturaPontos;
+        // Encaixa a etiqueta na área, mantendo a proporção
+        const double W = etiqueta.larguraPontos(), H = etiqueta.alturaPontos();
         const QRectF area = QRectF(rect()).adjusted(8, 8, -8, -8);
         const double esc = std::min(area.width() / W, area.height() / H);
         QRectF alvo(0, 0, W * esc, H * esc);
@@ -99,7 +98,7 @@ protected:
 
 // ---------- PreviaEtiqueta (QDialog) ----------
 PreviaEtiqueta::PreviaEtiqueta(QWidget *parent)
-  : QFrame(parent), m_area(new Area(this))
+    : QFrame(parent), m_area(new Area(this))
 {
     auto *layout = new QVBoxLayout(this);
     layout->addWidget(m_area, 1);

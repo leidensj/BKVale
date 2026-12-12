@@ -9,6 +9,8 @@
 #include <QLabel>
 #include <QMessageBox>
 #include <QPushButton>
+#include "settings.h"
+#include "views/productview.h"
 
 #include "etiquetavalidade.h"
 #include "previaetiqueta.h"
@@ -22,7 +24,9 @@ LabelPrinter::LabelPrinter(QWidget* parent)
   , m_frozen(nullptr)
   , m_room(nullptr)
   , m_copies(nullptr)
+  , m_batch(nullptr)
   , m_name(nullptr)
+  , m_productview(nullptr)
   , m_print(nullptr)
   , m_previa(nullptr)
 {
@@ -50,16 +54,31 @@ LabelPrinter::LabelPrinter(QWidget* parent)
   m_copies->setMinimum(1);
   m_copies->setMaximum(99);
 
+  m_batch = new JLineEdit(Text::Input::AlphanumericAndSpaces, true);
+  m_batch->setPlaceholderText(tr("(Opcional)"));
   m_name = new JLineEdit(Text::Input::AlphanumericAndSpaces, true);
-  m_name->setTouchscreenMode();
+  Settings s;
+  if (s.m_touch)
+  {
+    QFont f = font ();
+    f.setPointSize (16);
+    setFont (f);
+    m_name->setTouchscreenMode();
+    m_copies->setTouchscreenMode();
+  }
 
   QFormLayout* flt = new QFormLayout;
   flt->addRow(tr("Produto:"), m_product);
   flt->addRow(tr("Data:"), m_date);
   flt->addRow(tr("Válido até:"), m_expiration);
-  flt->addRow(tr("Armazenamento"), ltstorage);
-  flt->addRow(tr("Cópias:"), m_copies);
+  flt->addRow(tr("Armazenamento:"), ltstorage);
+  flt->addRow(tr("Lote:"), m_batch);
   flt->addRow(tr("Responsável:"), m_name);
+  flt->addRow(tr("Cópias:"), m_copies);
+
+  m_productview = new QPushButton(QIcon(":/icons/res/item.png"), tr("Gerenciar produto"));
+  m_productview->setFlat(true);
+  m_productview->setIconSize(QSize(24, 24));
 
   m_print = new QPushButton(QIcon(":/icons/res/printer.png"), tr("Imprimir"));
   m_print->setFlat(true);
@@ -68,27 +87,40 @@ LabelPrinter::LabelPrinter(QWidget* parent)
   m_previa = new PreviaEtiqueta;
 
   QHBoxLayout* btnlt = new QHBoxLayout;
-  btnlt->setAlignment(Qt::AlignLeft);
+  btnlt->setAlignment(Qt::AlignCenter);
+  btnlt->addWidget(m_productview);
   btnlt->addWidget(m_print);
 
-  QVBoxLayout* ltmain = new QVBoxLayout;
-  ltmain->addLayout(flt);
-  ltmain->addWidget(m_previa);
-  ltmain->addWidget(m_print);
-  ltmain->setAlignment(Qt::AlignTop);
-  setLayout(ltmain);
+  QVBoxLayout* leftlt = new QVBoxLayout;
+  leftlt->addLayout(flt);
+  leftlt->addLayout(btnlt);
+  leftlt->setAlignment(Qt::AlignTop);
+
+  QVBoxLayout* rightlt = new QVBoxLayout;
+  rightlt->addWidget(m_previa);
+  rightlt->setAlignment(Qt::AlignTop);
+
+  auto mainlt = new QHBoxLayout;
+  mainlt->addLayout(leftlt);
+  mainlt->addLayout(rightlt);
+  setLayout(mainlt);
 
   connect(m_product, SIGNAL(changedSignal()), this, SLOT(productChanged()));
   connect(m_date, SIGNAL(dateChanged(const QDate&)), this, SLOT(dateChanged()));
   connect(m_expiration, SIGNAL(dateChanged(const QDate&)), this, SLOT(updateControls()));
   connect(m_name, SIGNAL(textEdited(const QString&)), this, SLOT(updateControls()));
+  connect(m_batch, SIGNAL(textEdited(const QString&)), this, SLOT(updateControls()));
   connect(m_refrigerated, SIGNAL(clicked(bool)), this, SLOT(updateControls()));
   connect(m_frozen, SIGNAL(clicked(bool)), this, SLOT(updateControls()));
   connect(m_room, SIGNAL(clicked(bool)), this, SLOT(updateControls()));
+  connect(m_productview, SIGNAL(clicked(bool)), this, SLOT(productView()));
   connect(m_print, SIGNAL(clicked(bool)), this, SLOT(print()));
+  m_date->setDate(QDate::currentDate());
+  m_expiration->setDate(QDate::currentDate());
   updateControls();
-  m_printer.setLinguagem(ImpressoraEtiquetas::Linguagem::PPLB);
-  m_printer.setEndereco("192.168.0.252", 9100);
+  m_printer.setLinguagem(s.m_lps.m_language == LabelPrinterSettings::Language::PPLB ? ImpressoraEtiquetas::Linguagem::PPLB : ImpressoraEtiquetas::Linguagem::ZPL);
+  m_printer.setEndereco(s.m_lps.m_host, s.m_lps.m_port);
+  m_empresa = s.m_storeName;
 }
 
 void LabelPrinter::productChanged()
@@ -142,10 +174,10 @@ void LabelPrinter::getEtiqueta(EtiquetaValidade& e)
   e.manipulacao = m_date->date();
   e.validadeManual = m_expiration->date();
   // e.diasValidade = 60;                          // para mudar os dias
-  e.lote = QStringLiteral("L-1210");
+  e.lote = m_batch->text();
   e.responsavel = m_name->text();
   e.copias = m_copies->value();
-  e.empresa = "BK Restaurante e Lancheria LTDA";
+  e.empresa = m_empresa;
 }
 
 void LabelPrinter::print()
@@ -153,6 +185,15 @@ void LabelPrinter::print()
   EtiquetaValidade e;
   getEtiqueta(e);
   m_printer.imprimir(e);
+}
+
+void LabelPrinter::productView()
+{
+  auto p = new ProductView;
+  JItemViewDialog w(p);
+  w.setWindowTitle(QObject::tr("Gerenciar Produto"));
+  w.setWindowIcon(QIcon(":/icons/res/item.png"));
+  w.exec();
 }
 
 void LabelPrinter::closeEvent(QCloseEvent* event)

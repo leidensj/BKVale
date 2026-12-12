@@ -52,16 +52,21 @@ struct EtiquetaValidade
     QDate validade() const;
     QString cabecalho() const; // ex.: "CONGELADO  -18 °C"
 
-    // Tamanho da etiqueta 70 x 50 mm em pontos
-    static constexpr int larguraPontos = 560;
-    static constexpr int alturaPontos = 400;
-    static constexpr int pontosPorMm = 8;
+    // Tamanho da etiqueta em mm (padrão 70 x 50). Mude aqui para outro tamanho:
+    // o layout se ajusta proporcionalmente.
+    double larguraMm = 70.0;
+    double alturaMm = 50.0;
+    void setTamanhoMm(double largura, double altura) { larguraMm = largura; alturaMm = altura; }
+
+    static constexpr int pontosPorMm = 8; // 203 dpi
+    int larguraPontos() const { return int(std::lround(larguraMm * pontosPorMm)); }
+    int alturaPontos() const { return int(std::lround(alturaMm * pontosPorMm)); }
 
     // Layout da etiqueta (fonte única para impressão e prévia)
     QList<ElementoEtiqueta> elementos() const;
 };
 
-// Gera o código da etiqueta 70x50 mm (203 dpi) e envia para a impressora
+// Gera o código da etiqueta (203 dpi, tamanho vindo da EtiquetaValidade) e envia para a impressora
 // por rede (RAW, porta 9100), sem travar a interface.
 class ImpressoraEtiquetas : public QObject
 {

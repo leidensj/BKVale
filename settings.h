@@ -7,6 +7,16 @@
 #define PRINTER_MODEL_BEMATECH4200TH 0x1
 #define PRINTER_MODEL_ELGINI9 0x2
 
+struct LabelPrinterSettings
+{
+  enum class Language { PPLB, ZPL };
+  LabelPrinterSettings();
+  QString m_host;
+  quint16 m_port;
+  Language m_language;
+  void clear();
+};
+
 struct Settings
 {
   Settings();
@@ -19,6 +29,8 @@ struct Settings
   int m_ethernetPort;
   qlonglong m_storeId;
   QString m_storeName;
+  bool m_touch;
+  LabelPrinterSettings m_lps;
 
   void clear();
   void save() const;

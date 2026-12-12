@@ -1,4 +1,5 @@
 #include "jspinbox.h"
+#include "tecladonumericovirtual.h"
 
 JSpinBox::JSpinBox(bool enterAsTab,
                    QWidget* parent)
@@ -28,4 +29,23 @@ void JSpinBox::setValueBlockingSignals(int value)
   blockSignals(true);
   setValue(value);
   blockSignals(false);
+}
+
+void JSpinBox::mousePressEvent(QMouseEvent *event)
+{
+  if (event->button() == Qt::LeftButton)
+    emit clickedSignal();
+  QSpinBox::mousePressEvent(event);
+}
+
+void JSpinBox::setTouchscreenMode()
+{
+  setReadOnly(true);
+  connect(this, &JSpinBox::clickedSignal, this, [this]()
+             { TecladoNumericoVirtual tv;
+               if (tv.exec())
+                 {
+                   setValue(tv.getText().toInt());
+                 }
+             });
 }

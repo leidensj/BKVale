@@ -178,6 +178,7 @@ SOURCES += main.cpp\
     tables/employeehourstable.cpp \
     tables/storeemployeestable.cpp \
   widgets/productlabelwidget.cpp \
+  widgets/tecladonumericovirtual.cpp \
   widgets/tecladovirtual.cpp
 
 HEADERS  += mainwindow.h \
@@ -350,6 +351,7 @@ HEADERS  += mainwindow.h \
     tables/employeehourstable.h \
     tables/storeemployeestable.h \
     widgets/productlabelwidget.h \
+    widgets/tecladonumericovirtual.h \
     widgets/tecladovirtual.h
 
 FORMS    += mainwindow.ui \

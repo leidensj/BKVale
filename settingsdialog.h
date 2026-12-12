@@ -9,6 +9,7 @@ class SettingsDialog;
 }
 
 class DatabasePicker;
+class QCheckBox;
 
 class SettingsDialog : public QDialog
 {
@@ -24,6 +25,7 @@ private:
   Ui::SettingsDialog *ui;
   void doDataExchange(bool toUI);
   DatabasePicker* m_store;
+  QCheckBox* m_touch;
 
 private slots:
   void refreshAvailablePorts();

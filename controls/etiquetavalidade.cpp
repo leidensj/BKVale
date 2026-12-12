@@ -6,9 +6,10 @@
 #include <cmath>
 
 namespace {
-// 70 x 50 mm em 203 dpi (8 pontos por mm)
-constexpr int DOTS_MM = 8;
-constexpr int W = EtiquetaValidade::larguraPontos, H = EtiquetaValidade::alturaPontos, M = 16, LARG = W - 2 * M;
+constexpr int DOTS_MM = EtiquetaValidade::pontosPorMm;
+// Layout BASE desenhado para 70 x 50 mm (560 x 400 pontos).
+// Para outros tamanhos, elementos() escala tudo proporcionalmente.
+constexpr int W = 560, H = 400, M = 16, LARG = W - 2 * M;
 
 // Posições (em pontos). TOPO = margem de cima, para não imprimir no limite da etiqueta.
 constexpr int TOPO = 16;                                   // 2 mm
@@ -104,6 +105,22 @@ QList<ElementoEtiqueta> EtiquetaValidade::elementos() const
         auto emp = texto(0, EMPRESA_Y, EMPRESA_H, empresa.trimmed().toUpper());
         emp.largura = W; emp.centralizado = true;
         l << emp;
+    }
+
+    // Escala o layout base (70x50) para o tamanho desta etiqueta
+    const double sx = double(larguraPontos()) / W;   // largura
+    const double sy = double(alturaPontos()) / H;    // altura
+    const double sf = std::min(sx, sy);              // letras: usa a menor escala para caber
+    if (std::abs(sx - 1.0) < 1e-6 && std::abs(sy - 1.0) < 1e-6) return l;
+    auto r = [](double v) { return int(std::lround(v)); };
+    for (auto &el : l) {
+        el.x = r(el.x * sx);
+        el.y = r(el.y * sy);
+        el.largura = r(el.largura * sx);
+        if (el.tipo == ElementoEtiqueta::Tipo::Caixa)
+            el.altura = std::max(2, r(el.altura * sy));   // linhas nunca menores que 2 pontos
+        else
+            el.altura = std::max(12, r(el.altura * sf));  // letra mínima legível
     }
     return l;
 }
@@ -240,6 +257,7 @@ void ImpressoraEtiquetas::falhar(const QString &msg)
 // Aplica o ajuste fino: move tudo e corta o que sair da etiqueta
 QList<ElementoEtiqueta> ImpressoraEtiquetas::elementosAjustados(const EtiquetaValidade &e) const
 {
+    const int W = e.larguraPontos(), H = e.alturaPontos();
     QList<ElementoEtiqueta> out;
     for (ElementoEtiqueta el : e.elementos()) {
         el.x += m_ajusteX;
@@ -335,7 +353,7 @@ QByteArray ImpressoraEtiquetas::gerarZpl(const EtiquetaValidade &e) const
     QString z = QStringLiteral("^XA\n");
     if (m_utf8) z += "^CI28\n";
     z += "^MTT\n";                                       // transferência térmica (ribbon)
-    z += QString("^PW%1\n^LL%2\n^LH0,0\n^LT0\n").arg(W).arg(H);
+    z += QString("^PW%1\n^LL%2\n^LH0,0\n^LT0\n").arg(e.larguraPontos()).arg(e.alturaPontos());
 
     for (const auto &el : elementosAjustados(e)) {
         if (el.tipo == ElementoEtiqueta::Tipo::Caixa) {
@@ -375,7 +393,7 @@ QByteArray ImpressoraEtiquetas::gerarPplb(const EtiquetaValidade &e) const
 
     // q = largura, Q = altura,gap (em pontos), R = ponto de referência, ZT = imprime do topo
     const int gap = int(std::lround(m_gapMm * DOTS_MM));
-    QString p = QString("\nN\nq%1\nQ%2,%3\nR0,0\nZT\nD10\nS3\n").arg(W).arg(H).arg(gap);
+    QString p = QString("\nN\nq%1\nQ%2,%3\nR0,0\nZT\nD10\nS3\n").arg(e.larguraPontos()).arg(e.alturaPontos()).arg(gap);
 
     for (const auto &el : elementosAjustados(e)) {
         if (el.tipo == ElementoEtiqueta::Tipo::Caixa) {

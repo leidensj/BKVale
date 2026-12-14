@@ -1,6 +1,6 @@
 #include "labelprinter.h"
 #include "items/product.h"
-#include "controls/databasepicker.h"
+#include "databaseselector.h"
 #include "widgets/jspinbox.h"
 #include "widgets/jlineedit.h"
 #include "widgets/jdateedit.h"
@@ -26,15 +26,19 @@ LabelPrinter::LabelPrinter(QWidget* parent)
   , m_copies(nullptr)
   , m_batch(nullptr)
   , m_name(nullptr)
-  , m_productview(nullptr)
   , m_print(nullptr)
   , m_previa(nullptr)
 {
   setWindowFlags(Qt::Window);
   setWindowTitle(tr("Etiquetas"));
   setWindowIcon(QIcon(":/icons/res/label.png"));
-  m_product = new DatabasePicker(PRODUCT_LABEL_SQL_TABLE_NAME);
-  m_product->getViewer()->setFixedFilter(PRODUCT_LABEL_SQL_TABLE_NAME "." PRODUCT_LABEL_SQL_COL_LBL " = TRUE");
+
+  m_product = new JLineEdit(Text::Input::AlphanumericAndSpaces, true);
+  QAction* action = m_product->addAction(QIcon(":/icons/res/search.png"), QLineEdit::LeadingPosition);
+  QAction* action2 = m_product->addAction(QIcon(":/icons/res/item.png"), QLineEdit::TrailingPosition);
+  action->setToolTip(tr("Procurar produto"));
+  action2->setToolTip(tr("Gerenciar produtos"));
+
   m_date = new JDateEdit;
   m_date->setCalendarPopup(true);
   m_expiration = new JDateEdit;
@@ -76,24 +80,16 @@ LabelPrinter::LabelPrinter(QWidget* parent)
   flt->addRow(tr("Responsável:"), m_name);
   flt->addRow(tr("Cópias:"), m_copies);
 
-  m_productview = new QPushButton(QIcon(":/icons/res/item.png"), tr("Gerenciar produto"));
-  m_productview->setFlat(true);
-  m_productview->setIconSize(QSize(24, 24));
-
   m_print = new QPushButton(QIcon(":/icons/res/printer.png"), tr("Imprimir"));
   m_print->setFlat(true);
   m_print->setIconSize(QSize(24, 24));
 
   m_previa = new PreviaEtiqueta;
-
-  QHBoxLayout* btnlt = new QHBoxLayout;
-  btnlt->setAlignment(Qt::AlignCenter);
-  btnlt->addWidget(m_productview);
-  btnlt->addWidget(m_print);
+  m_previa->layout()->setAlignment(Qt::AlignTop);
 
   QVBoxLayout* leftlt = new QVBoxLayout;
   leftlt->addLayout(flt);
-  leftlt->addLayout(btnlt);
+  leftlt->addWidget(m_print);
   leftlt->setAlignment(Qt::AlignTop);
 
   QVBoxLayout* rightlt = new QVBoxLayout;
@@ -105,7 +101,7 @@ LabelPrinter::LabelPrinter(QWidget* parent)
   mainlt->addLayout(rightlt);
   setLayout(mainlt);
 
-  connect(m_product, SIGNAL(changedSignal()), this, SLOT(productChanged()));
+  connect(m_product, SIGNAL(textChanged(const QString&)), this, SLOT(updateControls()));
   connect(m_date, SIGNAL(dateChanged(const QDate&)), this, SLOT(dateChanged()));
   connect(m_expiration, SIGNAL(dateChanged(const QDate&)), this, SLOT(updateControls()));
   connect(m_name, SIGNAL(textEdited(const QString&)), this, SLOT(updateControls()));
@@ -113,36 +109,16 @@ LabelPrinter::LabelPrinter(QWidget* parent)
   connect(m_refrigerated, SIGNAL(clicked(bool)), this, SLOT(updateControls()));
   connect(m_frozen, SIGNAL(clicked(bool)), this, SLOT(updateControls()));
   connect(m_room, SIGNAL(clicked(bool)), this, SLOT(updateControls()));
-  connect(m_productview, SIGNAL(clicked(bool)), this, SLOT(productView()));
   connect(m_print, SIGNAL(clicked(bool)), this, SLOT(print()));
+  connect(action, SIGNAL(triggered(bool)), this, SLOT(searchProduct()));
+  connect(action2, SIGNAL(triggered(bool)), this, SLOT(viewProduct()));
+
   m_date->setDate(QDate::currentDate());
   m_expiration->setDate(QDate::currentDate());
   updateControls();
   m_printer.setLinguagem(s.m_lps.m_language == LabelPrinterSettings::Language::PPLB ? ImpressoraEtiquetas::Linguagem::PPLB : ImpressoraEtiquetas::Linguagem::ZPL);
   m_printer.setEndereco(s.m_lps.m_host, s.m_lps.m_port);
   m_empresa = s.m_storeName;
-}
-
-void LabelPrinter::productChanged()
-{
-  Product o;
-  o.m_id = m_product->getFirstId();
-  if (o.m_id.isValid())
-  {
-    QString error;
-    if (o.SQL_select(error))
-    {
-      m_date->setDate(QDate::currentDate());
-      m_expiration->setDate(m_date->date().addDays(o.m_label.m_expiration));
-      switch (o.m_label.m_storage)
-      {
-        case ProductLabel::Storage::Refrigerated: m_refrigerated->setChecked(true); break;
-        case ProductLabel::Storage::Frozen: m_frozen->setChecked(true); break;
-        case ProductLabel::Storage::Room: m_room->setChecked(true); break;
-      }
-    }
-  }
-  updateControls();
 }
 
 void LabelPrinter::dateChanged()
@@ -155,7 +131,7 @@ void LabelPrinter::dateChanged()
 
 void LabelPrinter::updateControls()
 {
-  bool ok = m_product->getFirstId().isValid() && m_date->date() <= m_expiration->date() && !m_name->text().isEmpty();
+  bool ok = !m_product->text().isEmpty() && m_date->date() <= m_expiration->date() && !m_name->text().isEmpty();
   m_print->setEnabled(ok);
   EtiquetaValidade e;
   getEtiqueta(e);
@@ -164,7 +140,7 @@ void LabelPrinter::updateControls()
 
 void LabelPrinter::getEtiqueta(EtiquetaValidade& e)
 {
-  e.produto = m_product->getFirstName();
+  e.produto = m_product->text();
   if (m_refrigerated->isChecked())
     e.armazenamento = EtiquetaValidade::Armazenamento::Resfriado;
   else if (m_frozen->isChecked())
@@ -187,7 +163,36 @@ void LabelPrinter::print()
   m_printer.imprimir(e);
 }
 
-void LabelPrinter::productView()
+void LabelPrinter::searchProduct()
+{
+  DatabaseSelector db(PRODUCT_LABEL_SQL_TABLE_NAME, false, this);
+  db.getViewer()->setFixedFilter(PRODUCT_LABEL_SQL_TABLE_NAME "." PRODUCT_LABEL_SQL_COL_LBL " = TRUE");
+  if (db.exec())
+  {
+    Id id = db.getViewer()->getFirstSelectedId();
+    if (id.isValid())
+    {
+      Product o;
+      o.m_id = id;
+      QString error;
+      if (o.SQL_select(error))
+      {
+        m_product->setText(o.name());
+        m_date->setDate(QDate::currentDate());
+        m_expiration->setDate(m_date->date().addDays(o.m_label.m_expiration));
+        switch (o.m_label.m_storage)
+        {
+          case ProductLabel::Storage::Refrigerated: m_refrigerated->setChecked(true); break;
+          case ProductLabel::Storage::Frozen: m_frozen->setChecked(true); break;
+          case ProductLabel::Storage::Room: m_room->setChecked(true); break;
+        }
+        updateControls();
+      }
+    }
+  }
+}
+
+void LabelPrinter::viewProduct()
 {
   auto p = new ProductView;
   JItemViewDialog w(p);

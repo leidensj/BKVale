@@ -4,7 +4,6 @@
 #include <QDialog>
 #include "etiquetavalidade.h"
 
-class DatabasePicker;
 class JDateEdit;
 class QDialogButtonBox;
 class QRadioButton;
@@ -23,16 +22,16 @@ public:
 
 private slots:
   void dateChanged();
-  void productChanged();
   void updateControls();
   void print();
-  void productView();
+  void searchProduct();
+  void viewProduct();
 
 protected:
   void closeEvent(QCloseEvent* event);
 
 private:
-  DatabasePicker* m_product;
+  JLineEdit* m_product;
   JDateEdit* m_date;
   JDateEdit* m_expiration;
   QRadioButton* m_refrigerated;
@@ -41,7 +40,6 @@ private:
   JSpinBox* m_copies;
   JLineEdit* m_batch;
   JLineEdit* m_name;
-  QPushButton* m_productview;
   QPushButton* m_print;
   PreviaEtiqueta* m_previa;
   ImpressoraEtiquetas m_printer;

@@ -21,7 +21,7 @@ ProductLabelWidget::ProductLabelWidget(QWidget *parent)
   m_room = new QRadioButton(tr("Ambiente"));
   m_refrigerated->setChecked(true);
   m_expiration = new JSpinBox();
-  m_expiration->setMinimum(0);
+  m_expiration->setMinimum(1);
   m_expiration->setSuffix(tr(" dias"));
 
   auto lstorage = new QHBoxLayout;

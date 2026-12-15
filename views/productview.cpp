@@ -1,7 +1,6 @@
 #include "productview.h"
 #include "widgets/jlineedit.h"
 #include "controls/databasepicker.h"
-#include "widgets/jdoublespinbox.h"
 #include "widgets/jaddremovebuttons.h"
 #include "tables/productcodetable.h"
 #include "editors/packageeditor.h"

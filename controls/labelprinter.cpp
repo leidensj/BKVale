@@ -34,6 +34,7 @@ LabelPrinter::LabelPrinter(QWidget* parent)
   setWindowIcon(QIcon(":/icons/res/label.png"));
 
   m_product = new JLineEdit(Text::Input::AlphanumericAndSpaces, true);
+  m_product->setPlaceholderText("*");
   QAction* action = m_product->addAction(QIcon(":/icons/res/search.png"), QLineEdit::LeadingPosition);
   QAction* action2 = m_product->addAction(QIcon(":/icons/res/item.png"), QLineEdit::TrailingPosition);
   action->setToolTip(tr("Procurar produto"));
@@ -61,12 +62,14 @@ LabelPrinter::LabelPrinter(QWidget* parent)
   m_batch = new JLineEdit(Text::Input::AlphanumericAndSpaces, true);
   m_batch->setPlaceholderText(tr("(Opcional)"));
   m_name = new JLineEdit(Text::Input::AlphanumericAndSpaces, true);
+  m_name->setPlaceholderText("*");
   Settings s;
   if (s.m_touch)
   {
     QFont f = font ();
     f.setPointSize (16);
     setFont (f);
+    m_product->setTouchscreenMode();
     m_name->setTouchscreenMode();
     m_copies->setTouchscreenMode();
   }
@@ -179,14 +182,14 @@ void LabelPrinter::searchProduct()
       {
         m_product->setText(o.name());
         m_date->setDate(QDate::currentDate());
-        m_expiration->setDate(m_date->date().addDays(o.m_label.m_expiration));
+        m_expiration->setDate(m_date->date().addDays(o.m_label.m_expiration - 1));
         switch (o.m_label.m_storage)
         {
           case ProductLabel::Storage::Refrigerated: m_refrigerated->setChecked(true); break;
           case ProductLabel::Storage::Frozen: m_frozen->setChecked(true); break;
           case ProductLabel::Storage::Room: m_room->setChecked(true); break;
         }
-        updateControls();
+        dateChanged();
       }
     }
   }
@@ -196,7 +199,7 @@ void LabelPrinter::viewProduct()
 {
   auto p = new ProductView;
   JItemViewDialog w(p);
-  w.setWindowTitle(QObject::tr("Gerenciar Produto"));
+  w.setWindowTitle(QObject::tr("Gerenciar Produtos"));
   w.setWindowIcon(QIcon(":/icons/res/item.png"));
   w.exec();
 }

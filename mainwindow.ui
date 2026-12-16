@@ -77,7 +77,7 @@
      <x>0</x>
      <y>0</y>
      <width>1000</width>
-     <height>25</height>
+     <height>21</height>
     </rect>
    </property>
    <widget class="QMenu" name="menuSistema">
@@ -534,7 +534,7 @@
   <action name="actionLabelPrinter">
    <property name="icon">
     <iconset resource="icons.qrc">
-     <normaloff>:/icons/res/label.png</normaloff>:/icons/res/label.png</iconset>
+     <normaloff>:/icons/res/labelprinter.png</normaloff>:/icons/res/labelprinter.png</iconset>
    </property>
    <property name="text">
     <string>Impressão de Etiquetas</string>

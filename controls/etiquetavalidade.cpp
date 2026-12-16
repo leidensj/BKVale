@@ -23,6 +23,42 @@ constexpr int LOTE_Y = 288, RESP_Y = 318, PEQ_H = 24;      // lote e, abaixo, o 
 constexpr int EMPRESA_Y = 354, EMPRESA_H = 22;             // nome da empresa, centralizado
 
 QString dataCurta(const QDate &d) { return d.isValid() ? d.toString("dd/MM/yy") : QString(); }
+
+// Fontes internas PPLB/EPL2 (largura, altura em pontos): escolhe a mais próxima da altura pedida
+struct Fonte { int n, w, h; };
+const Fonte fontesPplb[] = {{1, 8, 12}, {2, 10, 16}, {3, 12, 20}, {4, 14, 24}};
+struct Escolha { int n, mult, larguraChar; };
+Escolha escolher(int altura)
+{
+    Escolha best{4, 1, 16};
+    int erroMin = 1 << 30;
+    for (const auto &f : fontesPplb)
+        for (int k = 1; k <= 4; ++k) {
+            // prefere fonte maior com menos ampliação (fica menos "quadriculada")
+            int erro = std::abs(f.h * k - altura) + 3 * (k - 1);
+            if (erro < erroMin) { erroMin = erro; best = {f.n, k, (f.w + 2) * k}; }
+        }
+    return best;
+}
+
+// Escala o layout base (70x50 = W x H) para o tamanho real da etiqueta
+void escalar(QList<ElementoEtiqueta> &l, int largura, int altura)
+{
+    const double sx = double(largura) / W;   // largura
+    const double sy = double(altura) / H;    // altura
+    const double sf = std::min(sx, sy);      // letras: usa a menor escala para caber
+    if (std::abs(sx - 1.0) < 1e-6 && std::abs(sy - 1.0) < 1e-6) return;
+    auto r = [](double v) { return int(std::lround(v)); };
+    for (auto &el : l) {
+        el.x = r(el.x * sx);
+        el.y = r(el.y * sy);
+        el.largura = r(el.largura * sx);
+        if (el.tipo == ElementoEtiqueta::Tipo::Caixa)
+            el.altura = std::max(2, r(el.altura * sy));   // linhas nunca menores que 2 pontos
+        else
+            el.altura = std::max(12, r(el.altura * sf));  // letra mínima legível
+    }
+}
 }
 
 // ---------------- EtiquetaValidade ----------------
@@ -107,22 +143,27 @@ QList<ElementoEtiqueta> EtiquetaValidade::elementos() const
         l << emp;
     }
 
-    // Escala o layout base (70x50) para o tamanho desta etiqueta
-    const double sx = double(larguraPontos()) / W;   // largura
-    const double sy = double(alturaPontos()) / H;    // altura
-    const double sf = std::min(sx, sy);              // letras: usa a menor escala para caber
-    if (std::abs(sx - 1.0) < 1e-6 && std::abs(sy - 1.0) < 1e-6) return l;
-    auto r = [](double v) { return int(std::lround(v)); };
-    for (auto &el : l) {
-        el.x = r(el.x * sx);
-        el.y = r(el.y * sy);
-        el.largura = r(el.largura * sx);
-        if (el.tipo == ElementoEtiqueta::Tipo::Caixa)
-            el.altura = std::max(2, r(el.altura * sy));   // linhas nunca menores que 2 pontos
-        else
-            el.altura = std::max(12, r(el.altura * sf));  // letra mínima legível
-    }
+    escalar(l, larguraPontos(), alturaPontos());
     return l;
+}
+
+// ---------------- EtiquetaTextoLivre ----------------
+
+QList<ElementoEtiqueta> EtiquetaTextoLivre::elementos() const
+{
+    // Mesma fonte do nome do produto (PROD_H no layout base), escalada para o tamanho.
+    const int w = larguraPontos(), h = alturaPontos();
+    const double sx = double(w) / W, sy = double(h) / H, sf = std::min(sx, sy);
+    ElementoEtiqueta el;
+    el.altura = std::max(12, int(std::lround(PROD_H * sf)));
+    el.x = int(std::lround(M * sx));
+    el.y = int(std::lround(TOPO * sy));
+    el.largura = w - 2 * el.x;
+    // Quantas linhas cabem (cada linha = altura da fonte + 2 pontos)
+    el.linhas = std::max(1, (h - 2 * el.y) / (el.altura + 2));
+    el.texto = maiusculas ? texto.toUpper() : texto;
+    el.texto.replace(QStringLiteral("\r\n"), QStringLiteral("\n"));
+    return {el};
 }
 
 // ---------------- ImpressoraEtiquetas ----------------
@@ -208,7 +249,7 @@ void ImpressoraEtiquetas::setEndereco(const QString &host, quint16 porta)
     m_porta = porta;
 }
 
-void ImpressoraEtiquetas::imprimir(const EtiquetaValidade &e)
+void ImpressoraEtiquetas::imprimir(const LayoutEtiqueta &e)
 {
     if (m_host.isEmpty()) {
         // Avisa de forma assíncrona, igual aos outros erros
@@ -255,11 +296,11 @@ void ImpressoraEtiquetas::falhar(const QString &msg)
 }
 
 // Aplica o ajuste fino: move tudo e corta o que sair da etiqueta
-QList<ElementoEtiqueta> ImpressoraEtiquetas::elementosAjustados(const EtiquetaValidade &e) const
+QList<ElementoEtiqueta> ImpressoraEtiquetas::elementosAjustados(const LayoutEtiqueta &e) const
 {
-    const int W = e.larguraPontos(), H = e.alturaPontos();
+    const int W = e.largura, H = e.altura;
     QList<ElementoEtiqueta> out;
-    for (ElementoEtiqueta el : e.elementos()) {
+    for (ElementoEtiqueta el : e.elementos) {
         el.x += m_ajusteX;
         el.y += m_ajusteY;
         if (el.tipo == ElementoEtiqueta::Tipo::Caixa) {
@@ -291,7 +332,7 @@ void ImpressoraEtiquetas::calibrar()
     if (!m_enviando) enviarProxima();
 }
 
-bool ImpressoraEtiquetas::imprimirAgora(const EtiquetaValidade &e, QString *mensagemErro)
+bool ImpressoraEtiquetas::imprimirAgora(const LayoutEtiqueta &e, QString *mensagemErro)
 {
     return enviarBruto(m_host, m_porta, gerar(e), mensagemErro);
 }
@@ -324,6 +365,11 @@ bool ImpressoraEtiquetas::enviarBruto(const QString &host, quint16 porta, const 
     return true;
 }
 
+int ImpressoraEtiquetas::larguraCaracterePplb(int alturaFonte)
+{
+    return escolher(alturaFonte).larguraChar;
+}
+
 QString ImpressoraEtiquetas::semAcentos(const QString &s)
 {
     QString d = s.normalized(QString::NormalizationForm_D), out;
@@ -336,24 +382,26 @@ QString ImpressoraEtiquetas::semAcentos(const QString &s)
     return out;
 }
 
-QByteArray ImpressoraEtiquetas::gerar(const EtiquetaValidade &e) const
+QByteArray ImpressoraEtiquetas::gerar(const LayoutEtiqueta &e) const
 {
     return m_linguagem == Linguagem::ZPL ? gerarZpl(e) : gerarPplb(e);
 }
 
-QByteArray ImpressoraEtiquetas::gerarZpl(const EtiquetaValidade &e) const
+QByteArray ImpressoraEtiquetas::gerarZpl(const LayoutEtiqueta &e) const
 {
     // Texto seguro para ZPL: ^ e ~ são comandos
     auto t = [this](QString s) {
         if (!m_utf8) s = semAcentos(s);
         s.replace('^', ' ').replace('~', ' ');
+        s.replace('\r', ' ');
+        s.replace('\n', QStringLiteral("\\&"));   // \& = nova linha dentro do ^FB
         return s;
     };
 
     QString z = QStringLiteral("^XA\n");
     if (m_utf8) z += "^CI28\n";
     z += "^MTT\n";                                       // transferência térmica (ribbon)
-    z += QString("^PW%1\n^LL%2\n^LH0,0\n^LT0\n").arg(e.larguraPontos()).arg(e.alturaPontos());
+    z += QString("^PW%1\n^LL%2\n^LH0,0\n^LT0\n").arg(e.largura).arg(e.altura);
 
     for (const auto &el : elementosAjustados(e)) {
         if (el.tipo == ElementoEtiqueta::Tipo::Caixa) {
@@ -373,27 +421,12 @@ QByteArray ImpressoraEtiquetas::gerarZpl(const EtiquetaValidade &e) const
     return m_utf8 ? z.toUtf8() : z.toLatin1();
 }
 
-QByteArray ImpressoraEtiquetas::gerarPplb(const EtiquetaValidade &e) const
+QByteArray ImpressoraEtiquetas::gerarPplb(const LayoutEtiqueta &e) const
 {
-    // Fontes internas PPLB/EPL2 (largura, altura em pontos)
-    struct Fonte { int n, w, h; };
-    static const Fonte fontes[] = {{1, 8, 12}, {2, 10, 16}, {3, 12, 20}, {4, 14, 24}};
-    struct Escolha { int n, mult, larguraChar; };
-    auto escolher = [](int altura) {
-        Escolha best{4, 1, 16};
-        int erroMin = 1 << 30;
-        for (const auto &f : fontes)
-            for (int k = 1; k <= 4; ++k) {
-                // prefere fonte maior com menos ampliação (fica menos "quadriculada")
-                int erro = std::abs(f.h * k - altura) + 3 * (k - 1);
-                if (erro < erroMin) { erroMin = erro; best = {f.n, k, (f.w + 2) * k}; }
-            }
-        return best;
-    };
 
     // q = largura, Q = altura,gap (em pontos), R = ponto de referência, ZT = imprime do topo
     const int gap = int(std::lround(m_gapMm * DOTS_MM));
-    QString p = QString("\nN\nq%1\nQ%2,%3\nR0,0\nZT\nD10\nS3\n").arg(e.larguraPontos()).arg(e.alturaPontos()).arg(gap);
+    QString p = QString("\nN\nq%1\nQ%2,%3\nR0,0\nZT\nD10\nS3\n").arg(e.largura).arg(e.altura).arg(gap);
 
     for (const auto &el : elementosAjustados(e)) {
         if (el.tipo == ElementoEtiqueta::Tipo::Caixa) {
@@ -401,22 +434,29 @@ QByteArray ImpressoraEtiquetas::gerarPplb(const EtiquetaValidade &e) const
             continue;
         }
         const Escolha f = escolher(el.altura);
-        QString s = semAcentos(el.texto);
-        s.replace('"', '\'');
-        QStringList linhas{s};
+        auto limpa = [](const QString &x) { QString r = semAcentos(x); r.replace('"', '\''); return r; };
+        QStringList linhas{limpa(QString(el.texto).replace('\n', ' '))};
         if (el.linhas > 1 && el.largura > 0) {       // quebra manual (PPLB não tem bloco)
-            const int maxChars = el.largura / f.larguraChar;
+            const int maxChars = std::max(1, el.largura / f.larguraChar);
             linhas.clear();
-            QString atual;
-            for (const QString &w : s.split(' ', Qt::SkipEmptyParts)) {
-                QString t = atual.isEmpty() ? w : atual + ' ' + w;
-                if (t.size() <= maxChars || atual.isEmpty()) atual = t;
-                else { linhas << atual.left(maxChars); atual = w; }
+            for (const QString &paragrafo : el.texto.split('\n')) {   // "\n" = nova linha forçada
+                QString atual;
+                for (QString w : limpa(paragrafo).split(' ', Qt::SkipEmptyParts)) {
+                    while (w.size() > maxChars) {    // palavra maior que a linha: corta
+                        if (!atual.isEmpty()) { linhas << atual; atual.clear(); }
+                        linhas << w.left(maxChars);
+                        w = w.mid(maxChars);
+                    }
+                    QString t = atual.isEmpty() ? w : atual + ' ' + w;
+                    if (t.size() <= maxChars || atual.isEmpty()) atual = t;
+                    else { linhas << atual; atual = w; }
+                }
+                linhas << atual;                       // parágrafo vazio vira linha em branco
             }
-            if (!atual.isEmpty()) linhas << atual.left(maxChars);
             linhas = linhas.mid(0, el.linhas);
         }
         for (int i = 0; i < linhas.size(); ++i) {
+            if (linhas[i].isEmpty()) continue;       // linha em branco: só pula o espaço
             int x = el.x;
             if (el.centralizado && el.largura > 0)
                 x = el.x + std::max(0, (el.largura - int(linhas[i].size()) * f.larguraChar) / 2);

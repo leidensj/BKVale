@@ -27,6 +27,16 @@ struct ElementoEtiqueta
     bool reverso = false;   // texto branco sobre preto (^FR)
 };
 
+// Etiqueta pronta para imprimir: tamanho em pontos + lista de elementos.
+// Qualquer modo (validade, texto livre...) vira um LayoutEtiqueta.
+struct LayoutEtiqueta
+{
+    int largura = 560;      // pontos (8 = 1 mm)
+    int altura = 400;
+    int copias = 1;
+    QList<ElementoEtiqueta> elementos;
+};
+
 // Dados de uma etiqueta de validade.
 struct EtiquetaValidade
 {
@@ -64,6 +74,25 @@ struct EtiquetaValidade
 
     // Layout da etiqueta (fonte única para impressão e prévia)
     QList<ElementoEtiqueta> elementos() const;
+    LayoutEtiqueta layout() const { return {larguraPontos(), alturaPontos(), copias, elementos()}; }
+};
+
+// Modo texto livre: um texto qualquer, com a mesma fonte do nome do produto
+// e quebra automática de linha. "\n" no texto força uma nova linha.
+struct EtiquetaTextoLivre
+{
+    QString texto;
+    bool maiusculas = true;           // converte para maiúsculas, como na etiqueta de validade
+    int copias = 1;
+
+    double larguraMm = 70.0;
+    double alturaMm = 50.0;
+    void setTamanhoMm(double largura, double altura) { larguraMm = largura; alturaMm = altura; }
+    int larguraPontos() const { return int(std::lround(larguraMm * EtiquetaValidade::pontosPorMm)); }
+    int alturaPontos() const { return int(std::lround(alturaMm * EtiquetaValidade::pontosPorMm)); }
+
+    QList<ElementoEtiqueta> elementos() const;
+    LayoutEtiqueta layout() const { return {larguraPontos(), alturaPontos(), copias, elementos()}; }
 };
 
 // Gera o código da etiqueta (203 dpi, tamanho vindo da EtiquetaValidade) e envia para a impressora
@@ -100,22 +129,33 @@ public:
     // Coloca a etiqueta na fila e envia. Resultado vem pelos sinais.
     // IMPORTANTE: o objeto precisa continuar existindo até o sinal chegar
     // (deixe como membro da janela, não como variável local no slot).
-    void imprimir(const EtiquetaValidade &e);
+    void imprimir(const LayoutEtiqueta &l);
+    void imprimir(const EtiquetaValidade &e) { imprimir(e.layout()); }
+    void imprimir(const EtiquetaTextoLivre &t) { imprimir(t.layout()); }
 
     // Envia e ESPERA terminar (trava a tela por até alguns segundos).
     // Útil para teste ou se preferir algo simples. Retorna false e preenche mensagemErro se falhar.
-    bool imprimirAgora(const EtiquetaValidade &e, QString *mensagemErro = nullptr);
+    bool imprimirAgora(const LayoutEtiqueta &l, QString *mensagemErro = nullptr);
+    bool imprimirAgora(const EtiquetaValidade &e, QString *mensagemErro = nullptr)
+    { return imprimirAgora(e.layout(), mensagemErro); }
+    bool imprimirAgora(const EtiquetaTextoLivre &t, QString *mensagemErro = nullptr)
+    { return imprimirAgora(t.layout(), mensagemErro); }
 
     // Envia bytes quaisquer para host:porta e espera terminar (usado no teste)
     static bool enviarBruto(const QString &host, quint16 porta, const QByteArray &dados,
                             QString *mensagemErro = nullptr, int timeoutMs = 5000);
 
     // Só gera o código (útil para salvar em arquivo ou testar)
-    QByteArray gerarZpl(const EtiquetaValidade &e) const;
-    QByteArray gerarPplb(const EtiquetaValidade &e) const;
-    QByteArray gerar(const EtiquetaValidade &e) const;
+    QByteArray gerarZpl(const LayoutEtiqueta &l) const;
+    QByteArray gerarPplb(const LayoutEtiqueta &l) const;
+    QByteArray gerar(const LayoutEtiqueta &l) const;
+    QByteArray gerar(const EtiquetaValidade &e) const { return gerar(e.layout()); }
+    QByteArray gerar(const EtiquetaTextoLivre &t) const { return gerar(t.layout()); }
 
     static QString semAcentos(const QString &s);
+    // No PPLB as letras têm largura fixa: largura (em pontos) de cada caractere
+    // para uma altura de fonte. Usado pela prévia para quebrar as linhas igual à impressora.
+    static int larguraCaracterePplb(int alturaFonte);
 
 signals:
     void impressaoEnviada();          // uma etiqueta (com suas cópias) foi entregue
@@ -143,5 +183,5 @@ private:
     int m_ajusteX = 0, m_ajusteY = 0;  // em pontos
     double m_gapMm = 3.0;
 
-    QList<ElementoEtiqueta> elementosAjustados(const EtiquetaValidade &e) const;
+    QList<ElementoEtiqueta> elementosAjustados(const LayoutEtiqueta &e) const;
 };

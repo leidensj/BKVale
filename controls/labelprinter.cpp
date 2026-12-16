@@ -9,6 +9,8 @@
 #include <QLabel>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QTabWidget>
+#include <QTextEdit>
 #include "settings.h"
 #include "views/productview.h"
 
@@ -17,6 +19,7 @@
 
 LabelPrinter::LabelPrinter(QWidget* parent)
   : QDialog(parent)
+  , m_tab(nullptr)
   , m_product(nullptr)
   , m_date(nullptr)
   , m_expiration(nullptr)
@@ -28,11 +31,13 @@ LabelPrinter::LabelPrinter(QWidget* parent)
   , m_name(nullptr)
   , m_print(nullptr)
   , m_previa(nullptr)
+  , m_text(nullptr)
 {
   setWindowFlags(Qt::Window);
   setWindowTitle(tr("Etiquetas"));
-  setWindowIcon(QIcon(":/icons/res/label.png"));
+  setWindowIcon(QIcon(":/icons/res/labelprinter.png"));
 
+  m_tab = new QTabWidget;
   m_product = new JLineEdit(Text::Input::AlphanumericAndSpaces, true);
   m_product->setPlaceholderText("*");
   QAction* action = m_product->addAction(QIcon(":/icons/res/search.png"), QLineEdit::LeadingPosition);
@@ -83,25 +88,34 @@ LabelPrinter::LabelPrinter(QWidget* parent)
   flt->addRow(tr("Responsável:"), m_name);
   flt->addRow(tr("Cópias:"), m_copies);
 
+  m_text = new QTextEdit;
+  m_text->setPlaceholderText(tr("Digite aqui..."));
+
   m_print = new QPushButton(QIcon(":/icons/res/printer.png"), tr("Imprimir"));
   m_print->setFlat(true);
   m_print->setIconSize(QSize(24, 24));
 
   m_previa = new PreviaEtiqueta;
-  m_previa->layout()->setAlignment(Qt::AlignTop);
 
-  QVBoxLayout* leftlt = new QVBoxLayout;
-  leftlt->addLayout(flt);
-  leftlt->addWidget(m_print);
-  leftlt->setAlignment(Qt::AlignTop);
+  QVBoxLayout* validadelt = new QVBoxLayout;
+  validadelt->addLayout(flt);
+  validadelt->setAlignment(Qt::AlignTop);
 
-  QVBoxLayout* rightlt = new QVBoxLayout;
-  rightlt->addWidget(m_previa);
-  rightlt->setAlignment(Qt::AlignTop);
+  auto validade = new QWidget;
+  validade->setLayout(validadelt);
+
+  m_tab->addTab(validade, QIcon(":/icons/res/label.png"), tr("Validade"));
+  m_tab->addTab(m_text, QIcon(":/icons/res/text.png"), tr("Texto"));
+
+  auto tablt = new QVBoxLayout;
+  tablt->addWidget(m_tab);
+  tablt->addWidget(m_print);
+  auto tabs = new QWidget;
+  tabs->setLayout(tablt);
 
   auto mainlt = new QHBoxLayout;
-  mainlt->addLayout(leftlt);
-  mainlt->addLayout(rightlt);
+  mainlt->addWidget(tabs);
+  mainlt->addWidget(m_previa);
   setLayout(mainlt);
 
   connect(m_product, SIGNAL(textChanged(const QString&)), this, SLOT(updateControls()));
@@ -113,6 +127,8 @@ LabelPrinter::LabelPrinter(QWidget* parent)
   connect(m_frozen, SIGNAL(clicked(bool)), this, SLOT(updateControls()));
   connect(m_room, SIGNAL(clicked(bool)), this, SLOT(updateControls()));
   connect(m_print, SIGNAL(clicked(bool)), this, SLOT(print()));
+  connect(m_text, SIGNAL(textChanged()), this, SLOT(updateControls()));
+  connect(m_tab, SIGNAL(currentChanged(int)), this, SLOT(updateControls()));
   connect(action, SIGNAL(triggered(bool)), this, SLOT(searchProduct()));
   connect(action2, SIGNAL(triggered(bool)), this, SLOT(viewProduct()));
 
@@ -121,6 +137,7 @@ LabelPrinter::LabelPrinter(QWidget* parent)
   updateControls();
   m_printer.setLinguagem(s.m_lps.m_language == LabelPrinterSettings::Language::PPLB ? ImpressoraEtiquetas::Linguagem::PPLB : ImpressoraEtiquetas::Linguagem::ZPL);
   m_printer.setEndereco(s.m_lps.m_host, s.m_lps.m_port);
+  m_previa->setLinguagem(s.m_lps.m_language == LabelPrinterSettings::Language::PPLB ? ImpressoraEtiquetas::Linguagem::PPLB : ImpressoraEtiquetas::Linguagem::ZPL);
   m_empresa = s.m_storeName;
 }
 
@@ -134,11 +151,24 @@ void LabelPrinter::dateChanged()
 
 void LabelPrinter::updateControls()
 {
-  bool ok = !m_product->text().isEmpty() && m_date->date() <= m_expiration->date() && !m_name->text().isEmpty();
+  bool ok = false;
+  if (m_tab->currentIndex() == 0)
+  {
+    ok = !m_product->text().isEmpty() && m_date->date() <= m_expiration->date() && !m_name->text().isEmpty();
+    EtiquetaValidade e;
+    getEtiqueta(e);
+    m_previa->setModo(PreviaEtiqueta::Modo::Validade);
+    m_previa->setEtiqueta(e);
+  }
+  else
+  {
+    ok = !m_text->toPlainText().isEmpty();
+    EtiquetaTextoLivre e;
+    e.texto = m_text->toPlainText();
+    m_previa->setModo(PreviaEtiqueta::Modo::TextoLivre);
+    m_previa->setTextoLivre(e);
+  }
   m_print->setEnabled(ok);
-  EtiquetaValidade e;
-  getEtiqueta(e);
-  m_previa->setEtiqueta(e);
 }
 
 void LabelPrinter::getEtiqueta(EtiquetaValidade& e)
@@ -161,9 +191,18 @@ void LabelPrinter::getEtiqueta(EtiquetaValidade& e)
 
 void LabelPrinter::print()
 {
-  EtiquetaValidade e;
-  getEtiqueta(e);
-  m_printer.imprimir(e);
+  if (m_tab->currentIndex() == 0)
+  {
+    EtiquetaValidade e;
+    getEtiqueta(e);
+    m_printer.imprimir(e);
+  }
+  else if (m_tab->currentIndex() == 1)
+  {
+    EtiquetaTextoLivre e;
+    e.texto = m_text->toPlainText ();
+    m_printer.imprimir(e);
+  }
 }
 
 void LabelPrinter::searchProduct()

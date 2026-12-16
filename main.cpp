@@ -14,6 +14,7 @@
 #include "views/jitemview.h"
 #include "controls/salarycalculator.h"
 #include "controls/shopwidget.h"
+#include "controls/labelprinter.h"
 
 int main(int argc, char *argv[])
 {
@@ -35,6 +36,8 @@ int main(int argc, char *argv[])
   parser.addOption(salaryOpt);
   QCommandLineOption shoppingListOpt("slist", "Inicia a versão de lista de compras.");
   parser.addOption(shoppingListOpt);
+  QCommandLineOption labelPrinterOpt("label", "Inicia a versão de impressão de etiquetas.");
+  parser.addOption(labelPrinterOpt);
   QCommandLineOption serverOpt(QStringList() << "s", "Especifíca o servidor do banco de dados.", "server", "");
   parser.addOption(serverOpt);
   QCommandLineOption portOpt(QStringList() << "p", "Especifíca a porta do banco de dados.", "port", "5432");
@@ -45,11 +48,12 @@ int main(int argc, char *argv[])
   bool bCashclosing = parser.isSet(cashclosingOpt);
   bool bSalary = parser.isSet(salaryOpt);
   bool bShoppingList = parser.isSet(shoppingListOpt);
+  bool bLabelPrinter = parser.isSet(labelPrinterOpt);
   QString server = parser.value(serverOpt);
   QString port = parser.value(portOpt);
 
   QSqlDatabase::addDatabase("QPSQL", POSTGRE_CONNECTION_NAME);
-  if (bRedeemer || bCashclosing || bSalary || bShoppingList)
+  if (bRedeemer || bCashclosing || bSalary || bShoppingList || bLabelPrinter)
   {
      QString error;
      Settings s;
@@ -105,6 +109,15 @@ int main(int argc, char *argv[])
         dlg.setWindowFlags(Qt::Window);
         dlg.setWindowTitle(QObject::tr("Lista de Compras"));
         dlg.setWindowIcon(QIcon(":/icons/res/shoppinglist.png"));
+        auto f = dlg.font();
+        f.setPointSize(14);
+        dlg.setFont(f);
+        dlg.showMaximized();
+        return a.exec();
+      }
+      else if (bLabelPrinter)
+      {
+        LabelPrinter dlg;
         auto f = dlg.font();
         f.setPointSize(14);
         dlg.setFont(f);

@@ -11,6 +11,8 @@ class JSpinBox;
 class QPushButton;
 class JLineEdit;
 class PreviaEtiqueta;
+class QTabWidget;
+class QTextEdit;
 
 class LabelPrinter : public QDialog
 {
@@ -31,6 +33,7 @@ protected:
   void closeEvent(QCloseEvent* event);
 
 private:
+  QTabWidget* m_tab;
   JLineEdit* m_product;
   JDateEdit* m_date;
   JDateEdit* m_expiration;
@@ -42,6 +45,7 @@ private:
   JLineEdit* m_name;
   QPushButton* m_print;
   PreviaEtiqueta* m_previa;
+  QTextEdit* m_text;
   ImpressoraEtiquetas m_printer;
   QString m_empresa;
 };

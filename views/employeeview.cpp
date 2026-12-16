@@ -55,14 +55,17 @@ EmployeeView::EmployeeView(QWidget* parent)
   m_trPermissions->insertTopLevelItem(0, rootCreate);
   m_trPermissions->insertTopLevelItem(1, rootEdit);
   m_trPermissions->insertTopLevelItem(2, rootRemove);
+  createTreeItem(Functionality::Idx::Product, rootCreate);
   createTreeItem(Functionality::Idx::Purchase, rootCreate);
   createTreeItem(Functionality::Idx::Reminder, rootCreate);
   createTreeItem(Functionality::Idx::Coupon, rootCreate);
   createTreeItem(Functionality::Idx::ShoppingList, rootCreate);
+  createTreeItem(Functionality::Idx::Product, rootEdit);
   createTreeItem(Functionality::Idx::Purchase, rootEdit);
   createTreeItem(Functionality::Idx::Reminder, rootEdit);
   createTreeItem(Functionality::Idx::Coupon, rootEdit);
   createTreeItem(Functionality::Idx::ShoppingList, rootEdit);
+  createTreeItem(Functionality::Idx::Product, rootRemove);
   createTreeItem(Functionality::Idx::Purchase, rootRemove);
   createTreeItem(Functionality::Idx::Reminder, rootRemove);
   createTreeItem(Functionality::Idx::Coupon, rootRemove);

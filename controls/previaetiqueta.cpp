@@ -2,30 +2,87 @@
 
 #include <QFontMetricsF>
 #include <QPainter>
-#include <QPushButton>
 #include <QStringList>
-#include <QVBoxLayout>
 #include <algorithm>
 
 namespace {
-// Quebra o texto como o ^FB do ZPL: por palavras, até 'maxLinhas'
-QStringList quebrar(const QString &texto, const QFontMetricsF &fm, double largura, int maxLinhas)
+// Quebra o texto como o ^FB do ZPL: por palavras, até 'maxLinhas'. "\n" força nova linha.
+// 'cabe' diz se um trecho cabe na linha (por medida da fonte no ZPL, por nº de letras no PPLB)
+template <typename Cabe>
+QStringList quebrar(const QString &texto, Cabe cabe, int maxLinhas)
 {
     QStringList linhas;
-    QString atual;
-    for (const QString &w : texto.split(' ', Qt::SkipEmptyParts)) {
-        const QString t = atual.isEmpty() ? w : atual + ' ' + w;
-        if (fm.horizontalAdvance(t) <= largura || atual.isEmpty()) atual = t;
-        else { linhas << atual; atual = w; }
+    for (const QString &paragrafo : texto.split('\n')) {
+        QString atual;
+        for (const QString &w : paragrafo.split(' ', Qt::SkipEmptyParts)) {
+            const QString t = atual.isEmpty() ? w : atual + ' ' + w;
+            if (cabe(t) || atual.isEmpty()) atual = t;
+            else { linhas << atual; atual = w; }
+        }
+        linhas << atual;
     }
-    if (!atual.isEmpty()) linhas << atual;
+    // Sem "\n" e texto de uma linha só: tira a linha vazia que sobra
+    while (linhas.size() > 1 && linhas.last().isEmpty() && !texto.endsWith('\n')) linhas.removeLast();
     return linhas.mid(0, maxLinhas);
 }
+}
 
-// Desenha a etiqueta dentro de 'alvo' a partir de EtiquetaValidade::elementos()
-void desenhar(QPainter &p, const QRectF &alvo, const EtiquetaValidade &e)
+PreviaEtiqueta::PreviaEtiqueta(QWidget *parent) : QWidget(parent)
 {
-    const double W = e.larguraPontos(), H = e.alturaPontos();
+    setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+}
+
+void PreviaEtiqueta::setModo(Modo m)
+{
+    m_modo = m;
+    update();
+}
+
+void PreviaEtiqueta::setLinguagem(ImpressoraEtiquetas::Linguagem l)
+{
+    m_linguagem = l;
+    update();
+}
+
+void PreviaEtiqueta::setEtiqueta(const EtiquetaValidade &e)
+{
+    m_validade = e;
+    update();
+}
+
+void PreviaEtiqueta::setTextoLivre(const EtiquetaTextoLivre &t)
+{
+    m_textoLivre = t;
+    update();
+}
+
+LayoutEtiqueta PreviaEtiqueta::layoutAtual() const
+{
+    return m_modo == Modo::Validade ? m_validade.layout() : m_textoLivre.layout();
+}
+
+void PreviaEtiqueta::paintEvent(QPaintEvent *)
+{
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing);
+    p.setRenderHint(QPainter::TextAntialiasing);
+    p.fillRect(rect(), palette().window());
+
+    const LayoutEtiqueta l = layoutAtual();
+    // Encaixa a etiqueta no widget, mantendo a proporção
+    const QRectF area = QRectF(rect()).adjusted(8, 8, -8, -8);
+    const double esc = std::min(area.width() / l.largura, area.height() / l.altura);
+    QRectF alvo(0, 0, l.largura * esc, l.altura * esc);
+    alvo.moveCenter(area.center());
+
+    p.fillRect(alvo.translated(2, 3), QColor(0, 0, 0, 40)); // sombra leve
+    desenhar(p, alvo, l, m_linguagem);
+}
+
+void PreviaEtiqueta::desenhar(QPainter &p, const QRectF &alvo, const LayoutEtiqueta &l,
+                              ImpressoraEtiquetas::Linguagem ling)
+{
+    const double W = l.largura, H = l.altura;
     p.save();
     // A partir daqui tudo é em pontos da impressora
     p.translate(alvo.topLeft());
@@ -33,13 +90,16 @@ void desenhar(QPainter &p, const QRectF &alvo, const EtiquetaValidade &e)
     const QRectF fundo(0, 0, W, H);
     p.fillRect(fundo, Qt::white);
 
-    // Parecida com a fonte 0 do ZPL (sem serifa, negrito, um pouco condensada)
-    QFont fonte(QStringLiteral("Arial"));
-    fonte.setStyleHint(QFont::SansSerif);
+    const bool pplb = (ling == ImpressoraEtiquetas::Linguagem::PPLB);
+    // ZPL: parecida com a fonte 0 (sem serifa, negrito, um pouco condensada).
+    // PPLB: letra de largura fixa, como as fontes internas da impressora.
+    QFont fonte(pplb ? QStringLiteral("Consolas") : QStringLiteral("Arial"));
+    fonte.setStyleHint(pplb ? QFont::TypeWriter : QFont::SansSerif);
+    fonte.setFixedPitch(pplb);
     fonte.setBold(true);
-    fonte.setStretch(QFont::SemiCondensed);
+    if (!pplb) fonte.setStretch(QFont::SemiCondensed);
 
-    for (const auto &el : e.elementos()) {
+    for (const auto &el : l.elementos) {
         if (el.tipo == ElementoEtiqueta::Tipo::Caixa) {
             p.fillRect(QRectF(el.x, el.y, el.largura, el.altura), Qt::black);
             continue;
@@ -49,8 +109,22 @@ void desenhar(QPainter &p, const QRectF &alvo, const EtiquetaValidade &e)
         p.setPen(el.reverso ? Qt::white : Qt::black);
         const QFontMetricsF fm(fonte);
         const double largura = el.largura > 0 ? el.largura : W - el.x;
-        const QStringList linhas = el.largura > 0 ? quebrar(el.texto, fm, largura, el.linhas)
-                                                  : QStringList{el.texto};
+        // No PPLB a impressora não tem acentos nem °: a prévia mostra igual
+        QString textoEl = el.texto;
+        if (pplb) {
+            QStringList partes = textoEl.split('\n');
+            for (QString &x : partes) x = ImpressoraEtiquetas::semAcentos(x);
+            textoEl = partes.join('\n');
+        }
+        QStringList linhas{textoEl};
+        if (el.largura > 0) {
+            if (pplb) {
+                const int maxChars = std::max(1, el.largura / ImpressoraEtiquetas::larguraCaracterePplb(el.altura));
+                linhas = quebrar(textoEl, [&](const QString &t) { return t.size() <= maxChars; }, el.linhas);
+            } else {
+                linhas = quebrar(textoEl, [&](const QString &t) { return fm.horizontalAdvance(t) <= largura; }, el.linhas);
+            }
+        }
         for (int i = 0; i < linhas.size(); ++i) {
             const QRectF r(el.x, el.y + i * (el.altura + 2), largura, el.altura);
             p.drawText(r, Qt::AlignVCenter | (el.centralizado ? Qt::AlignHCenter : Qt::AlignLeft), linhas[i]);
@@ -60,54 +134,4 @@ void desenhar(QPainter &p, const QRectF &alvo, const EtiquetaValidade &e)
     p.setBrush(Qt::NoBrush);
     p.drawRect(fundo);
     p.restore();
-}
-}
-
-// ---------- Widget interno que desenha ----------
-class PreviaEtiqueta::Area : public QWidget
-{
-public:
-    explicit Area(QWidget *parent) : QWidget(parent)
-    {
-        setMinimumSize(280, 160);
-        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-    }
-    QSize sizeHint() const override { return {576, 416}; }
-
-    EtiquetaValidade etiqueta;
-
-protected:
-    void paintEvent(QPaintEvent *) override
-    {
-        QPainter p(this);
-        p.setRenderHint(QPainter::Antialiasing);
-        p.setRenderHint(QPainter::TextAntialiasing);
-        p.fillRect(rect(), palette().window());
-
-        // Encaixa a etiqueta na área, mantendo a proporção
-        const double W = etiqueta.larguraPontos(), H = etiqueta.alturaPontos();
-        const QRectF area = QRectF(rect()).adjusted(8, 8, -8, -8);
-        const double esc = std::min(area.width() / W, area.height() / H);
-        QRectF alvo(0, 0, W * esc, H * esc);
-        alvo.moveCenter(area.center());
-
-        p.fillRect(alvo.translated(2, 3), QColor(0, 0, 0, 40)); // sombra leve
-        desenhar(p, alvo, etiqueta);
-    }
-};
-
-// ---------- PreviaEtiqueta (QDialog) ----------
-PreviaEtiqueta::PreviaEtiqueta(QWidget *parent)
-    : QFrame(parent), m_area(new Area(this))
-{
-    auto *layout = new QVBoxLayout(this);
-    layout->addWidget(m_area, 1);
-}
-
-PreviaEtiqueta::~PreviaEtiqueta() = default;
-
-void PreviaEtiqueta::setEtiqueta(const EtiquetaValidade &e)
-{
-    m_area->etiqueta = e;
-    m_area->update(); // redesenha (se a janela estiver aberta, atualiza na hora)
 }

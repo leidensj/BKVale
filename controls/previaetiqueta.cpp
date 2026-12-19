@@ -8,13 +8,19 @@
 namespace {
 // Quebra o texto como o ^FB do ZPL: por palavras, até 'maxLinhas'. "\n" força nova linha.
 // 'cabe' diz se um trecho cabe na linha (por medida da fonte no ZPL, por nº de letras no PPLB)
+// maxChars > 0 (PPLB): palavra maior que a linha é cortada, igual ao gerarPplb().
 template <typename Cabe>
-QStringList quebrar(const QString &texto, Cabe cabe, int maxLinhas)
+QStringList quebrar(const QString &texto, Cabe cabe, int maxLinhas, int maxChars = 0)
 {
     QStringList linhas;
     for (const QString &paragrafo : texto.split('\n')) {
         QString atual;
-        for (const QString &w : paragrafo.split(' ', Qt::SkipEmptyParts)) {
+        for (QString w : paragrafo.split(' ', Qt::SkipEmptyParts)) {
+            while (maxChars > 0 && w.size() > maxChars) {
+                if (!atual.isEmpty()) { linhas << atual; atual.clear(); }
+                linhas << w.left(maxChars);
+                w = w.mid(maxChars);
+            }
             const QString t = atual.isEmpty() ? w : atual + ' ' + w;
             if (cabe(t) || atual.isEmpty()) atual = t;
             else { linhas << atual; atual = w; }
@@ -120,7 +126,7 @@ void PreviaEtiqueta::desenhar(QPainter &p, const QRectF &alvo, const LayoutEtiqu
         if (el.largura > 0) {
             if (pplb) {
                 const int maxChars = std::max(1, el.largura / ImpressoraEtiquetas::larguraCaracterePplb(el.altura));
-                linhas = quebrar(textoEl, [&](const QString &t) { return t.size() <= maxChars; }, el.linhas);
+                linhas = quebrar(textoEl, [&](const QString &t) { return t.size() <= maxChars; }, el.linhas, maxChars);
             } else {
                 linhas = quebrar(textoEl, [&](const QString &t) { return fm.horizontalAdvance(t) <= largura; }, el.linhas);
             }

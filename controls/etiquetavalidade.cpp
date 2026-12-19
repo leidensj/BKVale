@@ -33,7 +33,7 @@ Escolha escolher(int altura)
     Escolha best{4, 1, 16};
     int erroMin = 1 << 30;
     for (const auto &f : fontesPplb)
-        for (int k = 1; k <= 4; ++k) {
+        for (int k = 1; k <= 6; ++k) {     // EPL aceita ampliação horizontal de 1 a 6
             // prefere fonte maior com menos ampliação (fica menos "quadriculada")
             int erro = std::abs(f.h * k - altura) + 3 * (k - 1);
             if (erro < erroMin) { erroMin = erro; best = {f.n, k, (f.w + 2) * k}; }
@@ -149,13 +149,42 @@ QList<ElementoEtiqueta> EtiquetaValidade::elementos() const
 
 // ---------------- EtiquetaTextoLivre ----------------
 
+int EtiquetaTextoLivre::alturaFonteBase(Tamanho t)
+{
+    // Em pontos (8 = 1 mm), para etiqueta 70x50. Medio = PROD_H (nome do produto).
+    switch (t) {
+    case Tamanho::MuitoPequeno: return 18;   // ~2,3 mm
+    case Tamanho::Pequeno:      return 24;   // ~3 mm
+    case Tamanho::Medio:        return PROD_H;  // 34 (~4,3 mm)
+    case Tamanho::Grande:       return 48;   // ~6 mm
+    case Tamanho::MuitoGrande:  return 64;   // ~8 mm
+    case Tamanho::Gigante:      return 80;   // ~10 mm
+    case Tamanho::MuitoGigante: return 140;  // ~17,5 mm: só 2 linhas em 70x50
+    }
+    return PROD_H;
+}
+
+QString EtiquetaTextoLivre::nomeTamanho(Tamanho t)
+{
+    switch (t) {
+    case Tamanho::MuitoPequeno: return QStringLiteral("Muito pequeno");
+    case Tamanho::Pequeno:      return QStringLiteral("Pequeno");
+    case Tamanho::Medio:        return QStringLiteral("Médio");
+    case Tamanho::Grande:       return QStringLiteral("Grande");
+    case Tamanho::MuitoGrande:  return QStringLiteral("Muito grande");
+    case Tamanho::Gigante:      return QStringLiteral("Gigante");
+    case Tamanho::MuitoGigante: return QStringLiteral("Muito gigante");
+    }
+    return {};
+}
+
 QList<ElementoEtiqueta> EtiquetaTextoLivre::elementos() const
 {
-    // Mesma fonte do nome do produto (PROD_H no layout base), escalada para o tamanho.
+    // Letra do tamanho escolhido (base 70x50), escalada para o tamanho da etiqueta.
     const int w = larguraPontos(), h = alturaPontos();
     const double sx = double(w) / W, sy = double(h) / H, sf = std::min(sx, sy);
     ElementoEtiqueta el;
-    el.altura = std::max(12, int(std::lround(PROD_H * sf)));
+    el.altura = std::max(12, int(std::lround(alturaFonteBase(tamanho) * sf)));
     el.x = int(std::lround(M * sx));
     el.y = int(std::lround(TOPO * sy));
     el.largura = w - 2 * el.x;
@@ -235,6 +264,17 @@ ImpressoraEtiquetas::~ImpressoraEtiquetas()
     // (ex.: criado como variável local dentro de um slot). Mantenha-o como membro da janela.
     if (ocupada())
         qWarning() << "ImpressoraEtiquetas destruída antes de terminar o envio! Nada foi impresso.";
+
+    // Evita crash ao fechar o programa: desliga os sinais do socket e do timer ANTES
+    // de eles serem destruídos. Sem isso, o destrutor do QTcpSocket emite
+    // "disconnected"/"stateChanged" e chama os slots deste objeto já pela metade
+    // (e o m_timer, que é destruído antes do m_socket).
+    m_enviando = false;
+    m_fila.clear();
+    disconnect(&m_socket, nullptr, this, nullptr);
+    disconnect(&m_timer, nullptr, this, nullptr);
+    m_timer.stop();
+    m_socket.abort();
 }
 
 void ImpressoraEtiquetas::registrar(const QString &msg)

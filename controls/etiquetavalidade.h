@@ -77,11 +77,15 @@ struct EtiquetaValidade
     LayoutEtiqueta layout() const { return {larguraPontos(), alturaPontos(), copias, elementos()}; }
 };
 
-// Modo texto livre: um texto qualquer, com a mesma fonte do nome do produto
-// e quebra automática de linha. "\n" no texto força uma nova linha.
+// Modo texto livre: um texto qualquer, com tamanho de letra escolhido pelo enum Tamanho
+// (padrão Medio = fonte do nome do produto) e quebra automática de linha. "\n" no texto força uma nova linha.
 struct EtiquetaTextoLivre
 {
+    // Tamanho da letra. Medio = mesma fonte do nome do produto na etiqueta de validade.
+    enum class Tamanho { MuitoPequeno, Pequeno, Medio, Grande, MuitoGrande, Gigante, MuitoGigante };
+
     QString texto;
+    Tamanho tamanho = Tamanho::Medio;
     bool maiusculas = true;           // converte para maiúsculas, como na etiqueta de validade
     int copias = 1;
 
@@ -90,6 +94,11 @@ struct EtiquetaTextoLivre
     void setTamanhoMm(double largura, double altura) { larguraMm = largura; alturaMm = altura; }
     int larguraPontos() const { return int(std::lround(larguraMm * EtiquetaValidade::pontosPorMm)); }
     int alturaPontos() const { return int(std::lround(alturaMm * EtiquetaValidade::pontosPorMm)); }
+
+    // Altura da letra em pontos para cada tamanho, no layout base de 70x50
+    // (em outros tamanhos de etiqueta é escalada junto com o resto).
+    static int alturaFonteBase(Tamanho t);
+    static QString nomeTamanho(Tamanho t);   // "Muito pequeno", "Pequeno"... (para combos)
 
     QList<ElementoEtiqueta> elementos() const;
     LayoutEtiqueta layout() const { return {larguraPontos(), alturaPontos(), copias, elementos()}; }

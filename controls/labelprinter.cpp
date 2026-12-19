@@ -11,6 +11,7 @@
 #include <QPushButton>
 #include <QTabWidget>
 #include <QTextEdit>
+#include <QComboBox>
 #include "settings.h"
 #include "views/productview.h"
 
@@ -32,6 +33,7 @@ LabelPrinter::LabelPrinter(QWidget* parent)
   , m_print(nullptr)
   , m_previa(nullptr)
   , m_text(nullptr)
+  , m_size(nullptr)
 {
   setWindowFlags(Qt::Window);
   setWindowTitle(tr("Etiquetas"));
@@ -91,6 +93,16 @@ LabelPrinter::LabelPrinter(QWidget* parent)
   m_text = new QTextEdit;
   m_text->setPlaceholderText(tr("Digite aqui..."));
 
+  m_size = new QComboBox;
+  m_size->addItem(tr("Muito pequeno"), (int)EtiquetaTextoLivre::Tamanho::MuitoPequeno);
+  m_size->addItem(tr("Pequeno"), (int)EtiquetaTextoLivre::Tamanho::Pequeno);
+  m_size->addItem(tr("Médio (padrão)"), (int)EtiquetaTextoLivre::Tamanho::Medio);
+  m_size->addItem(tr("Grande"), (int)EtiquetaTextoLivre::Tamanho::Grande);
+  m_size->addItem(tr("Muito grande"), (int)EtiquetaTextoLivre::Tamanho::MuitoGrande);
+  m_size->addItem(tr("Gigante"), (int)EtiquetaTextoLivre::Tamanho::Gigante);
+  m_size->addItem(tr("Muito gigante"), (int)EtiquetaTextoLivre::Tamanho::MuitoGigante);
+  m_size->setCurrentIndex(2);
+
   m_print = new QPushButton(QIcon(":/icons/res/printer.png"), tr("Imprimir"));
   m_print->setFlat(true);
   m_print->setIconSize(QSize(24, 24));
@@ -104,8 +116,16 @@ LabelPrinter::LabelPrinter(QWidget* parent)
   auto validade = new QWidget;
   validade->setLayout(validadelt);
 
+  auto textlt = new QVBoxLayout;
+  auto sizelt = new QFormLayout;
+  sizelt->addRow(tr("Fonte:"), m_size);
+  textlt->addLayout(sizelt);
+  textlt->addWidget(m_text);
+  auto text = new QWidget;
+  text->setLayout(textlt);
+
   m_tab->addTab(validade, QIcon(":/icons/res/label.png"), tr("Validade"));
-  m_tab->addTab(m_text, QIcon(":/icons/res/text.png"), tr("Texto"));
+  m_tab->addTab(text, QIcon(":/icons/res/text.png"), tr("Texto"));
 
   auto tablt = new QVBoxLayout;
   tablt->addWidget(m_tab);
@@ -129,6 +149,7 @@ LabelPrinter::LabelPrinter(QWidget* parent)
   connect(m_print, SIGNAL(clicked(bool)), this, SLOT(print()));
   connect(m_text, SIGNAL(textChanged()), this, SLOT(updateControls()));
   connect(m_tab, SIGNAL(currentChanged(int)), this, SLOT(updateControls()));
+  connect(m_size, SIGNAL(currentIndexChanged(int)), this, SLOT(updateControls()));
   connect(action, SIGNAL(triggered(bool)), this, SLOT(searchProduct()));
   connect(action2, SIGNAL(triggered(bool)), this, SLOT(viewProduct()));
 
@@ -164,6 +185,7 @@ void LabelPrinter::updateControls()
   {
     ok = !m_text->toPlainText().isEmpty();
     EtiquetaTextoLivre e;
+    e.tamanho = (EtiquetaTextoLivre::Tamanho)m_size->currentData().toInt();
     e.texto = m_text->toPlainText();
     m_previa->setModo(PreviaEtiqueta::Modo::TextoLivre);
     m_previa->setTextoLivre(e);
@@ -200,6 +222,7 @@ void LabelPrinter::print()
   else if (m_tab->currentIndex() == 1)
   {
     EtiquetaTextoLivre e;
+    e.tamanho = (EtiquetaTextoLivre::Tamanho)m_size->currentData().toInt();
     e.texto = m_text->toPlainText ();
     m_printer.imprimir(e);
   }

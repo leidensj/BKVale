@@ -13,7 +13,7 @@ class JLineEdit;
 class PreviaEtiqueta;
 class QTabWidget;
 class QTextEdit;
-class QComboBox;
+class QSlider;
 
 class LabelPrinter : public QDialog
 {
@@ -47,7 +47,7 @@ private:
   QPushButton* m_print;
   PreviaEtiqueta* m_previa;
   QTextEdit* m_text;
-  QComboBox* m_size;
+  QSlider* m_size;
   ImpressoraEtiquetas m_printer;
   QString m_empresa;
 };

@@ -48,6 +48,8 @@ private:
   PreviaEtiqueta* m_previa;
   QTextEdit* m_text;
   QSlider* m_size;
+  QRadioButton* m_left;
+  QRadioButton* m_center;
   ImpressoraEtiquetas m_printer;
   QString m_empresa;
 };

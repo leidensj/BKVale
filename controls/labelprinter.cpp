@@ -34,6 +34,8 @@ LabelPrinter::LabelPrinter(QWidget* parent)
   , m_previa(nullptr)
   , m_text(nullptr)
   , m_size(nullptr)
+  , m_left(nullptr)
+  , m_center(nullptr)
 {
   setWindowFlags(Qt::Window);
   setWindowTitle(tr("Etiquetas"));
@@ -65,6 +67,7 @@ LabelPrinter::LabelPrinter(QWidget* parent)
   m_copies = new JSpinBox;
   m_copies->setMinimum(1);
   m_copies->setMaximum(99);
+  m_copies->setSuffix(tr(" cópias"));
 
   m_batch = new JLineEdit(Text::Input::AlphanumericAndSpaces, true);
   m_batch->setPlaceholderText(tr("(Opcional)"));
@@ -88,7 +91,6 @@ LabelPrinter::LabelPrinter(QWidget* parent)
   flt->addRow(tr("Armazenamento:"), ltstorage);
   flt->addRow(tr("Lote:"), m_batch);
   flt->addRow(tr("Responsável:"), m_name);
-  flt->addRow(tr("Cópias:"), m_copies);
 
   m_text = new QTextEdit;
   m_text->setPlaceholderText(tr("Digite aqui..."));
@@ -96,10 +98,22 @@ LabelPrinter::LabelPrinter(QWidget* parent)
   m_size = new QSlider;
   m_size->setOrientation(Qt::Horizontal);
   m_size->setMinimum(0);
-  m_size->setMaximum(6);
+  m_size->setMaximum(8);
   m_size->setTickPosition(QSlider::TicksBothSides);
   m_size->setTickInterval(1);
   m_size->setValue(2);
+
+  m_left = new QRadioButton(tr("Esquerda"));
+  m_left->setIcon(QIcon(":/icons/res/calcalignleft.png"));
+  m_left->setChecked(true);
+  m_center = new QRadioButton(tr("Centro"));
+  m_center->setIcon(QIcon(":/icons/res/calcaligncenter.png"));
+  auto alignlt = new QHBoxLayout;
+  alignlt->addWidget(m_left);
+  alignlt->addWidget(m_center);
+  alignlt->setAlignment(Qt::AlignLeft);
+  auto align = new QWidget;
+  align->setLayout(alignlt);
 
   m_print = new QPushButton(QIcon(":/icons/res/printer.png"), tr("Imprimir"));
   m_print->setFlat(true);
@@ -117,6 +131,7 @@ LabelPrinter::LabelPrinter(QWidget* parent)
   auto textlt = new QVBoxLayout;
   auto sizelt = new QFormLayout;
   sizelt->addRow(tr("Tamanho:"), m_size);
+  sizelt->addRow(tr("Alinhamento:"), align);
   textlt->addLayout(sizelt);
   textlt->addWidget(m_text);
   auto text = new QWidget;
@@ -125,9 +140,13 @@ LabelPrinter::LabelPrinter(QWidget* parent)
   m_tab->addTab(validade, QIcon(":/icons/res/label.png"), tr("Validade"));
   m_tab->addTab(text, QIcon(":/icons/res/text.png"), tr("Texto"));
 
+  auto bottom = new QHBoxLayout;
+  bottom->addWidget(m_copies);
+  bottom->addWidget(m_print);
+  bottom->setAlignment(Qt::AlignCenter);
   auto tablt = new QVBoxLayout;
   tablt->addWidget(m_tab);
-  tablt->addWidget(m_print);
+  tablt->addLayout(bottom);
   auto tabs = new QWidget;
   tabs->setLayout(tablt);
 
@@ -148,6 +167,8 @@ LabelPrinter::LabelPrinter(QWidget* parent)
   connect(m_text, SIGNAL(textChanged()), this, SLOT(updateControls()));
   connect(m_tab, SIGNAL(currentChanged(int)), this, SLOT(updateControls()));
   connect(m_size, SIGNAL(valueChanged(int)), this, SLOT(updateControls()));
+  connect(m_left, SIGNAL(clicked(bool)), this, SLOT(updateControls()));
+  connect(m_center, SIGNAL(clicked(bool)), this, SLOT(updateControls()));
   connect(action, SIGNAL(triggered(bool)), this, SLOT(searchProduct()));
   connect(action2, SIGNAL(triggered(bool)), this, SLOT(viewProduct()));
 
@@ -185,6 +206,8 @@ void LabelPrinter::updateControls()
     EtiquetaTextoLivre e;
     e.tamanho = (EtiquetaTextoLivre::Tamanho)m_size->value();
     e.texto = m_text->toPlainText();
+    e.copias = m_copies->value();
+    e.alinhamento = m_left->isChecked() ? EtiquetaTextoLivre::Alinhamento::Esquerda : EtiquetaTextoLivre::Alinhamento::Centro;
     m_previa->setModo(PreviaEtiqueta::Modo::TextoLivre);
     m_previa->setTextoLivre(e);
   }

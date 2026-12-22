@@ -27,16 +27,22 @@ QString dataCurta(const QDate &d) { return d.isValid() ? d.toString("dd/MM/yy") 
 // Fontes internas PPLB/EPL2 (largura, altura em pontos): escolhe a mais próxima da altura pedida
 struct Fonte { int n, w, h; };
 const Fonte fontesPplb[] = {{1, 8, 12}, {2, 10, 16}, {3, 12, 20}, {4, 14, 24}};
-struct Escolha { int n, mult, larguraChar; };
+struct Escolha { int n, multH, multV, larguraChar; };
 Escolha escolher(int altura)
 {
-    Escolha best{4, 1, 16};
+    Escolha best{4, 1, 1, 16};
     int erroMin = 1 << 30;
-    for (const auto &f : fontesPplb)
-        for (int k = 1; k <= 6; ++k) {     // EPL aceita ampliação horizontal de 1 a 6
+    // Fonte 5 (32x48, só maiúsculas e números) apenas para letras enormes (XXXXG)
+    static const Fonte fonte5{5, 32, 48};
+    QList<Fonte> fontes(std::begin(fontesPplb), std::end(fontesPplb));
+    if (altura >= 200) fontes << fonte5;
+    for (const auto &f : fontes)
+        for (int v = 1; v <= 9; ++v) {     // EPL: ampliação vertical 1 a 9, horizontal 1 a 6
+            const int h = std::min(v, 6);
             // prefere fonte maior com menos ampliação (fica menos "quadriculada")
-            int erro = std::abs(f.h * k - altura) + 3 * (k - 1);
-            if (erro < erroMin) { erroMin = erro; best = {f.n, k, (f.w + 2) * k}; }
+            // ampliação desigual (v > h) deixa a letra estreita: só quando não há outro jeito (XXXG)
+            int erro = std::abs(f.h * v - altura) + 3 * (v - 1) + (v > h ? 20 : 0);
+            if (erro < erroMin) { erroMin = erro; best = {f.n, h, v, (f.w + 2) * h}; }
         }
     return best;
 }
@@ -151,31 +157,25 @@ QList<ElementoEtiqueta> EtiquetaValidade::elementos() const
 
 int EtiquetaTextoLivre::alturaFonteBase(Tamanho t)
 {
-    // Em pontos (8 = 1 mm), para etiqueta 70x50. Medio = PROD_H (nome do produto).
+    // Em pontos (8 = 1 mm), para etiqueta 70x50. M = PROD_H (nome do produto).
     switch (t) {
-    case Tamanho::MuitoPequeno: return 18;   // ~2,3 mm
-    case Tamanho::Pequeno:      return 24;   // ~3 mm
-    case Tamanho::Medio:        return PROD_H;  // 34 (~4,3 mm)
-    case Tamanho::Grande:       return 48;   // ~6 mm
-    case Tamanho::MuitoGrande:  return 64;   // ~8 mm
-    case Tamanho::Gigante:      return 80;   // ~10 mm
-    case Tamanho::MuitoGigante: return 140;  // ~17,5 mm: só 2 linhas em 70x50
+    case Tamanho::PP:   return 18;      // ~2,3 mm
+    case Tamanho::P:    return 24;      // ~3 mm
+    case Tamanho::M:    return PROD_H;  // 34 (~4,3 mm)
+    case Tamanho::G:    return 48;      // ~6 mm
+    case Tamanho::GG:   return 64;      // ~8 mm
+    case Tamanho::XG:   return 80;      // ~10 mm
+    case Tamanho::XXG:  return 140;     // ~17,5 mm: 2 linhas em 70x50
+    case Tamanho::XXXG: return 190;     // ~24 mm: 1 linha em 70x50
+    case Tamanho::XXXXG: return 240;    // ~30 mm: 1 linha e 3 letras por linha em 70x50 (PPLB)
     }
     return PROD_H;
 }
 
 QString EtiquetaTextoLivre::nomeTamanho(Tamanho t)
 {
-    switch (t) {
-    case Tamanho::MuitoPequeno: return QStringLiteral("Muito pequeno");
-    case Tamanho::Pequeno:      return QStringLiteral("Pequeno");
-    case Tamanho::Medio:        return QStringLiteral("Médio");
-    case Tamanho::Grande:       return QStringLiteral("Grande");
-    case Tamanho::MuitoGrande:  return QStringLiteral("Muito grande");
-    case Tamanho::Gigante:      return QStringLiteral("Gigante");
-    case Tamanho::MuitoGigante: return QStringLiteral("Muito gigante");
-    }
-    return {};
+    static const char *nomes[] = {"PP", "P", "M", "G", "GG", "XG", "XXG", "XXXG", "XXXXG"};
+    return QString::fromLatin1(nomes[std::clamp(int(t), 0, 8)]);
 }
 
 QList<ElementoEtiqueta> EtiquetaTextoLivre::elementos() const
@@ -191,6 +191,7 @@ QList<ElementoEtiqueta> EtiquetaTextoLivre::elementos() const
     // Quantas linhas cabem (cada linha = altura da fonte + 2 pontos)
     el.linhas = std::max(1, (h - 2 * el.y) / (el.altura + 2));
     el.texto = maiusculas ? texto.toUpper() : texto;
+    el.centralizado = (alinhamento == Alinhamento::Centro);
     el.texto.replace(QStringLiteral("\r\n"), QStringLiteral("\n"));
     return {el};
 }
@@ -405,6 +406,36 @@ bool ImpressoraEtiquetas::enviarBruto(const QString &host, quint16 porta, const 
     return true;
 }
 
+QStringList ImpressoraEtiquetas::quebrarLinhas(const QString &texto,
+                                               const std::function<bool(const QString &)> &cabe,
+                                               int maxLinhas, int maxChars)
+{
+    QStringList linhas;
+    for (const QString &paragrafo : texto.split('\n')) {
+        // Espaços no começo da linha viram recuo (para centralizar à mão)
+        int n = 0;
+        while (n < paragrafo.size() && paragrafo.at(n) == ' ') ++n;
+        QString atual(n, ' ');
+        auto vazia = [&] { return atual.trimmed().isEmpty(); };
+        for (QString w : paragrafo.mid(n).split(' ', Qt::SkipEmptyParts)) {
+            while (maxChars > 0 && w.size() > maxChars) {   // palavra maior que a linha: corta
+                if (!vazia()) linhas << atual;
+                atual.clear();
+                linhas << w.left(maxChars);
+                w = w.mid(maxChars);
+            }
+            const QString t = vazia() ? atual + w : atual + ' ' + w;
+            if (cabe(t)) atual = t;
+            else if (vazia()) atual = w;                     // recuo + palavra não cabem: tira o recuo
+            else { linhas << atual; atual = w; }
+        }
+        linhas << (vazia() ? QString() : atual);             // linha vazia continua ocupando espaço
+    }
+    // Tira linhas vazias que sobram no fim (a não ser que o texto termine com Enter)
+    while (linhas.size() > 1 && linhas.last().isEmpty() && !texto.endsWith('\n')) linhas.removeLast();
+    return linhas.mid(0, maxLinhas);
+}
+
 int ImpressoraEtiquetas::larguraCaracterePplb(int alturaFonte)
 {
     return escolher(alturaFonte).larguraChar;
@@ -474,34 +505,26 @@ QByteArray ImpressoraEtiquetas::gerarPplb(const LayoutEtiqueta &e) const
             continue;
         }
         const Escolha f = escolher(el.altura);
-        auto limpa = [](const QString &x) { QString r = semAcentos(x); r.replace('"', '\''); return r; };
-        QStringList linhas{limpa(QString(el.texto).replace('\n', ' '))};
-        if (el.linhas > 1 && el.largura > 0) {       // quebra manual (PPLB não tem bloco)
-            const int maxChars = std::max(1, el.largura / f.larguraChar);
-            linhas.clear();
-            for (const QString &paragrafo : el.texto.split('\n')) {   // "\n" = nova linha forçada
-                QString atual;
-                for (QString w : limpa(paragrafo).split(' ', Qt::SkipEmptyParts)) {
-                    while (w.size() > maxChars) {    // palavra maior que a linha: corta
-                        if (!atual.isEmpty()) { linhas << atual; atual.clear(); }
-                        linhas << w.left(maxChars);
-                        w = w.mid(maxChars);
-                    }
-                    QString t = atual.isEmpty() ? w : atual + ' ' + w;
-                    if (t.size() <= maxChars || atual.isEmpty()) atual = t;
-                    else { linhas << atual; atual = w; }
-                }
-                linhas << atual;                       // parágrafo vazio vira linha em branco
-            }
-            linhas = linhas.mid(0, el.linhas);
+        // Sem acentos (por parágrafo, para manter os "\n") e sem aspas
+        QStringList partes = el.texto.split('\n');
+        for (QString &x : partes) { x = semAcentos(x); x.replace('"', '\''); }
+        const QString limpo = partes.join('\n');
+        QStringList linhas{QString(limpo).replace('\n', ' ')};
+        const int maxChars = el.largura > 0 ? std::max(1, el.largura / f.larguraChar) : 0;
+        const bool cabeInteiro = !limpo.contains('\n') && limpo.size() <= maxChars;
+        if (el.largura > 0 && !(el.linhas == 1 && cabeInteiro)) {   // quebra manual (PPLB não tem bloco)
+            linhas = quebrarLinhas(limpo, [&](const QString &t) { return t.size() <= maxChars; },
+                                   el.linhas, maxChars);
         }
         for (int i = 0; i < linhas.size(); ++i) {
-            if (linhas[i].isEmpty()) continue;       // linha em branco: só pula o espaço
+            QString linha = linhas[i];
+            if (el.centralizado) linha = linha.trimmed();
+            if (linha.trimmed().isEmpty()) continue;  // linha em branco: só pula o espaço
             int x = el.x;
             if (el.centralizado && el.largura > 0)
-                x = el.x + std::max(0, (el.largura - int(linhas[i].size()) * f.larguraChar) / 2);
-            p += QString("A%1,%2,0,%3,%4,%4,%5,\"%6\"\n").arg(x).arg(el.y + i * (el.altura + 2))
-                     .arg(f.n).arg(f.mult).arg(el.reverso ? "R" : "N").arg(linhas[i]);
+                x = el.x + std::max(0, (el.largura - int(linha.size()) * f.larguraChar) / 2);
+            p += QString("A%1,%2,0,%3,%4,%5,%6,\"%7\"\n").arg(x).arg(el.y + i * (el.altura + 2))
+                     .arg(f.n).arg(f.multH).arg(f.multV).arg(el.reverso ? "R" : "N").arg(linha);
         }
     }
     p += QString("P%1\n").arg(std::max(1, e.copias));

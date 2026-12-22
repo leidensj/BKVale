@@ -5,34 +5,6 @@
 #include <QStringList>
 #include <algorithm>
 
-namespace {
-// Quebra o texto como o ^FB do ZPL: por palavras, até 'maxLinhas'. "\n" força nova linha.
-// 'cabe' diz se um trecho cabe na linha (por medida da fonte no ZPL, por nº de letras no PPLB)
-// maxChars > 0 (PPLB): palavra maior que a linha é cortada, igual ao gerarPplb().
-template <typename Cabe>
-QStringList quebrar(const QString &texto, Cabe cabe, int maxLinhas, int maxChars = 0)
-{
-    QStringList linhas;
-    for (const QString &paragrafo : texto.split('\n')) {
-        QString atual;
-        for (QString w : paragrafo.split(' ', Qt::SkipEmptyParts)) {
-            while (maxChars > 0 && w.size() > maxChars) {
-                if (!atual.isEmpty()) { linhas << atual; atual.clear(); }
-                linhas << w.left(maxChars);
-                w = w.mid(maxChars);
-            }
-            const QString t = atual.isEmpty() ? w : atual + ' ' + w;
-            if (cabe(t) || atual.isEmpty()) atual = t;
-            else { linhas << atual; atual = w; }
-        }
-        linhas << atual;
-    }
-    // Sem "\n" e texto de uma linha só: tira a linha vazia que sobra
-    while (linhas.size() > 1 && linhas.last().isEmpty() && !texto.endsWith('\n')) linhas.removeLast();
-    return linhas.mid(0, maxLinhas);
-}
-}
-
 PreviaEtiqueta::PreviaEtiqueta(QWidget *parent) : QWidget(parent)
 {
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
@@ -111,6 +83,15 @@ void PreviaEtiqueta::desenhar(QPainter &p, const QRectF &alvo, const LayoutEtiqu
             continue;
         }
         fonte.setPixelSize(el.altura);
+        if (pplb) {
+            // Mantém a proporção normal da letra. Só estreita quando a letra da tela ficaria
+            // mais larga que a da impressora (ex.: XXXG), para não "vazar" da etiqueta.
+            fonte.setStretch(100);
+            const double atual = QFontMetricsF(fonte).horizontalAdvance(QLatin1Char('M'));
+            const double alvoLarg = ImpressoraEtiquetas::larguraCaracterePplb(el.altura);
+            if (atual > alvoLarg && atual > 0)
+                fonte.setStretch(std::clamp(int(std::lround(100.0 * alvoLarg / atual)), 1, 100));
+        }
         p.setFont(fonte);
         p.setPen(el.reverso ? Qt::white : Qt::black);
         const QFontMetricsF fm(fonte);
@@ -126,14 +107,17 @@ void PreviaEtiqueta::desenhar(QPainter &p, const QRectF &alvo, const LayoutEtiqu
         if (el.largura > 0) {
             if (pplb) {
                 const int maxChars = std::max(1, el.largura / ImpressoraEtiquetas::larguraCaracterePplb(el.altura));
-                linhas = quebrar(textoEl, [&](const QString &t) { return t.size() <= maxChars; }, el.linhas, maxChars);
+                linhas = ImpressoraEtiquetas::quebrarLinhas(
+                    textoEl, [&](const QString &t) { return t.size() <= maxChars; }, el.linhas, maxChars);
             } else {
-                linhas = quebrar(textoEl, [&](const QString &t) { return fm.horizontalAdvance(t) <= largura; }, el.linhas);
+                linhas = ImpressoraEtiquetas::quebrarLinhas(
+                    textoEl, [&](const QString &t) { return fm.horizontalAdvance(t) <= largura; }, el.linhas);
             }
         }
         for (int i = 0; i < linhas.size(); ++i) {
             const QRectF r(el.x, el.y + i * (el.altura + 2), largura, el.altura);
-            p.drawText(r, Qt::AlignVCenter | (el.centralizado ? Qt::AlignHCenter : Qt::AlignLeft), linhas[i]);
+            const QString linha = el.centralizado ? linhas[i].trimmed() : linhas[i];
+            p.drawText(r, Qt::AlignVCenter | (el.centralizado ? Qt::AlignHCenter : Qt::AlignLeft), linha);
         }
     }
     p.setPen(QPen(QColor(150, 150, 150), 1.5));

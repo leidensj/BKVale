@@ -9,6 +9,7 @@
 #include <QTcpSocket>
 #include <QTimer>
 #include <cmath>
+#include <functional>
 #include <optional>
 
 // Um item do desenho da etiqueta, em pontos (8 pontos = 1 mm, 203 dpi).
@@ -78,14 +79,17 @@ struct EtiquetaValidade
 };
 
 // Modo texto livre: um texto qualquer, com tamanho de letra escolhido pelo enum Tamanho
-// (padrão Medio = fonte do nome do produto) e quebra automática de linha. "\n" no texto força uma nova linha.
+// (padrão M = fonte do nome do produto) e quebra automática de linha. "\n" no texto força uma nova linha.
 struct EtiquetaTextoLivre
 {
-    // Tamanho da letra. Medio = mesma fonte do nome do produto na etiqueta de validade.
-    enum class Tamanho { MuitoPequeno, Pequeno, Medio, Grande, MuitoGrande, Gigante, MuitoGigante };
+    // Tamanho da letra, do menor ao maior. M = mesma fonte do nome do produto (padrão).
+    // Em 70x50: XXG cabe só 2 linhas, XXXG só 1 linha, XXXXG 1 linha com 3 letras (PPLB).
+    enum class Tamanho { PP, P, M, G, GG, XG, XXG, XXXG, XXXXG };
+    enum class Alinhamento { Esquerda, Centro };
 
-    QString texto;
-    Tamanho tamanho = Tamanho::Medio;
+    QString texto;                    // espaços no começo da linha são mantidos (centralizar à mão)
+    Tamanho tamanho = Tamanho::M;
+    Alinhamento alinhamento = Alinhamento::Esquerda;
     bool maiusculas = true;           // converte para maiúsculas, como na etiqueta de validade
     int copias = 1;
 
@@ -98,7 +102,7 @@ struct EtiquetaTextoLivre
     // Altura da letra em pontos para cada tamanho, no layout base de 70x50
     // (em outros tamanhos de etiqueta é escalada junto com o resto).
     static int alturaFonteBase(Tamanho t);
-    static QString nomeTamanho(Tamanho t);   // "Muito pequeno", "Pequeno"... (para combos)
+    static QString nomeTamanho(Tamanho t);   // "PP", "P", "M"... "XXXXG" (para combos)
 
     QList<ElementoEtiqueta> elementos() const;
     LayoutEtiqueta layout() const { return {larguraPontos(), alturaPontos(), copias, elementos()}; }
@@ -165,6 +169,12 @@ public:
     // No PPLB as letras têm largura fixa: largura (em pontos) de cada caractere
     // para uma altura de fonte. Usado pela prévia para quebrar as linhas igual à impressora.
     static int larguraCaracterePplb(int alturaFonte);
+
+    // Quebra de linha usada pelo PPLB e pela prévia (mesmo resultado nos dois):
+    // por palavras, "\n" força nova linha, espaços no começo de cada linha são mantidos.
+    // 'cabe' diz se um trecho cabe na linha. maxChars > 0: palavra maior que a linha é cortada.
+    static QStringList quebrarLinhas(const QString &texto, const std::function<bool(const QString &)> &cabe,
+                                     int maxLinhas, int maxChars = 0);
 
 signals:
     void impressaoEnviada();          // uma etiqueta (com suas cópias) foi entregue

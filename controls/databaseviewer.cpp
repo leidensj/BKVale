@@ -24,7 +24,7 @@
 JEnterSignalTable::JEnterSignalTable(QWidget *parent)
   : QTableView(parent)
 {
-
+  setIconSize(QSize(32,32));
 }
 
 void JEnterSignalTable::keyPressEvent(QKeyEvent* event)

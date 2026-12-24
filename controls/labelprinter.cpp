@@ -98,10 +98,10 @@ LabelPrinter::LabelPrinter(QWidget* parent)
   m_size = new QSlider;
   m_size->setOrientation(Qt::Horizontal);
   m_size->setMinimum(0);
-  m_size->setMaximum(8);
+  m_size->setMaximum(19);
   m_size->setTickPosition(QSlider::TicksBothSides);
   m_size->setTickInterval(1);
-  m_size->setValue(2);
+  m_size->setValue(3);
 
   m_left = new QRadioButton(tr("Esquerda"));
   m_left->setIcon(QIcon(":/icons/res/calcalignleft.png"));
@@ -118,6 +118,8 @@ LabelPrinter::LabelPrinter(QWidget* parent)
   m_print = new QPushButton(QIcon(":/icons/res/printer.png"), tr("Imprimir"));
   m_print->setFlat(true);
   m_print->setIconSize(QSize(24, 24));
+  m_print->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_P));
+  m_print->setToolTip(tr("Imprimir (Ctrl+P)"));
 
   m_previa = new PreviaEtiqueta;
 
@@ -204,7 +206,7 @@ void LabelPrinter::updateControls()
   {
     ok = !m_text->toPlainText().isEmpty();
     EtiquetaTextoLivre e;
-    e.tamanho = (EtiquetaTextoLivre::Tamanho)m_size->value();
+    e.tamanho = m_size->value();
     e.texto = m_text->toPlainText();
     e.copias = m_copies->value();
     e.alinhamento = m_left->isChecked() ? EtiquetaTextoLivre::Alinhamento::Esquerda : EtiquetaTextoLivre::Alinhamento::Centro;
@@ -243,8 +245,10 @@ void LabelPrinter::print()
   else if (m_tab->currentIndex() == 1)
   {
     EtiquetaTextoLivre e;
-    e.tamanho = (EtiquetaTextoLivre::Tamanho)m_size->value();
+    e.tamanho = m_size->value();
     e.texto = m_text->toPlainText ();
+    e.alinhamento = m_left->isChecked() ? EtiquetaTextoLivre::Alinhamento::Esquerda : EtiquetaTextoLivre::Alinhamento::Centro;
+    e.copias = m_copies->value();
     m_printer.imprimir(e);
   }
 }

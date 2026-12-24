@@ -32,7 +32,7 @@ Escolha escolher(int altura)
 {
     Escolha best{4, 1, 1, 16};
     int erroMin = 1 << 30;
-    // Fonte 5 (32x48, só maiúsculas e números) apenas para letras enormes (XXXXG)
+    // Fonte 5 (32x48, só maiúsculas e números) apenas para letras enormes (texto livre nível 16 a 19)
     static const Fonte fonte5{5, 32, 48};
     QList<Fonte> fontes(std::begin(fontesPplb), std::end(fontesPplb));
     if (altura >= 200) fontes << fonte5;
@@ -40,7 +40,7 @@ Escolha escolher(int altura)
         for (int v = 1; v <= 9; ++v) {     // EPL: ampliação vertical 1 a 9, horizontal 1 a 6
             const int h = std::min(v, 6);
             // prefere fonte maior com menos ampliação (fica menos "quadriculada")
-            // ampliação desigual (v > h) deixa a letra estreita: só quando não há outro jeito (XXXG)
+            // ampliação desigual (v > h) deixa a letra estreita: só quando não há outro jeito
             int erro = std::abs(f.h * v - altura) + 3 * (v - 1) + (v > h ? 20 : 0);
             if (erro < erroMin) { erroMin = erro; best = {f.n, h, v, (f.w + 2) * h}; }
         }
@@ -155,27 +155,19 @@ QList<ElementoEtiqueta> EtiquetaValidade::elementos() const
 
 // ---------------- EtiquetaTextoLivre ----------------
 
-int EtiquetaTextoLivre::alturaFonteBase(Tamanho t)
+// Nível 0 = 18 pontos (~2,3 mm, antigo PP), nível 19 = 240 pontos (30 mm, antigo XXXXG).
+// Entre eles a letra cresce em passos iguais de (30 - 2,25) / 19 = ~1,46 mm.
+double EtiquetaTextoLivre::alturaFonteMm(int nivel)
 {
-    // Em pontos (8 = 1 mm), para etiqueta 70x50. M = PROD_H (nome do produto).
-    switch (t) {
-    case Tamanho::PP:   return 18;      // ~2,3 mm
-    case Tamanho::P:    return 24;      // ~3 mm
-    case Tamanho::M:    return PROD_H;  // 34 (~4,3 mm)
-    case Tamanho::G:    return 48;      // ~6 mm
-    case Tamanho::GG:   return 64;      // ~8 mm
-    case Tamanho::XG:   return 80;      // ~10 mm
-    case Tamanho::XXG:  return 140;     // ~17,5 mm: 2 linhas em 70x50
-    case Tamanho::XXXG: return 190;     // ~24 mm: 1 linha em 70x50
-    case Tamanho::XXXXG: return 240;    // ~30 mm: 1 linha e 3 letras por linha em 70x50 (PPLB)
-    }
-    return PROD_H;
+    const double minMm = 18.0 / EtiquetaValidade::pontosPorMm;    // 2,25 mm
+    const double maxMm = 240.0 / EtiquetaValidade::pontosPorMm;   // 30 mm
+    const int n = limitarTamanho(nivel);
+    return minMm + (maxMm - minMm) * n / TamanhoMax;
 }
 
-QString EtiquetaTextoLivre::nomeTamanho(Tamanho t)
+int EtiquetaTextoLivre::alturaFonteBase(int nivel)
 {
-    static const char *nomes[] = {"PP", "P", "M", "G", "GG", "XG", "XXG", "XXXG", "XXXXG"};
-    return QString::fromLatin1(nomes[std::clamp(int(t), 0, 8)]);
+    return int(std::lround(alturaFonteMm(nivel) * EtiquetaValidade::pontosPorMm));
 }
 
 QList<ElementoEtiqueta> EtiquetaTextoLivre::elementos() const

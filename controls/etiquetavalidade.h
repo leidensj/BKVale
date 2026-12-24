@@ -8,6 +8,7 @@
 #include <QString>
 #include <QTcpSocket>
 #include <QTimer>
+#include <algorithm>
 #include <cmath>
 #include <functional>
 #include <optional>
@@ -78,17 +79,20 @@ struct EtiquetaValidade
     LayoutEtiqueta layout() const { return {larguraPontos(), alturaPontos(), copias, elementos()}; }
 };
 
-// Modo texto livre: um texto qualquer, com tamanho de letra escolhido pelo enum Tamanho
-// (padrão M = fonte do nome do produto) e quebra automática de linha. "\n" no texto força uma nova linha.
+// Modo texto livre: um texto qualquer, com tamanho de letra de 0 a 19
+// e quebra automática de linha. "\n" no texto força uma nova linha.
 struct EtiquetaTextoLivre
 {
-    // Tamanho da letra, do menor ao maior. M = mesma fonte do nome do produto (padrão).
-    // Em 70x50: XXG cabe só 2 linhas, XXXG só 1 linha, XXXXG 1 linha com 3 letras (PPLB).
-    enum class Tamanho { PP, P, M, G, GG, XG, XXG, XXXG, XXXXG };
+    // Tamanho da letra: inteiro de 0 a 19. 0 = antigo PP (~2,3 mm), 19 = antigo XXXXG (~30 mm),
+    // cada nível aumenta a letra ~1,46 mm. Abaixo de 0 vira 0, acima de 19 vira 19.
+    static constexpr int TamanhoMin = 0;
+    static constexpr int TamanhoMax = 19;
+    static constexpr int TamanhoPadrao = 1;   // ~3,7 mm, o mais perto da fonte do nome do produto
     enum class Alinhamento { Esquerda, Centro };
 
     QString texto;                    // espaços no começo da linha são mantidos (centralizar à mão)
-    Tamanho tamanho = Tamanho::M;
+    int tamanho = TamanhoPadrao;      // 0 a 19 (valores fora são limitados na hora de gerar)
+    void setTamanho(int nivel) { tamanho = limitarTamanho(nivel); }
     Alinhamento alinhamento = Alinhamento::Esquerda;
     bool maiusculas = true;           // converte para maiúsculas, como na etiqueta de validade
     int copias = 1;
@@ -99,10 +103,11 @@ struct EtiquetaTextoLivre
     int larguraPontos() const { return int(std::lround(larguraMm * EtiquetaValidade::pontosPorMm)); }
     int alturaPontos() const { return int(std::lround(alturaMm * EtiquetaValidade::pontosPorMm)); }
 
-    // Altura da letra em pontos para cada tamanho, no layout base de 70x50
+    static int limitarTamanho(int nivel) { return std::clamp(nivel, TamanhoMin, TamanhoMax); }
+    // Altura da letra para cada nível, no layout base de 70x50
     // (em outros tamanhos de etiqueta é escalada junto com o resto).
-    static int alturaFonteBase(Tamanho t);
-    static QString nomeTamanho(Tamanho t);   // "PP", "P", "M"... "XXXXG" (para combos)
+    static double alturaFonteMm(int nivel);   // em mm
+    static int alturaFonteBase(int nivel);    // em pontos (8 por mm)
 
     QList<ElementoEtiqueta> elementos() const;
     LayoutEtiqueta layout() const { return {larguraPontos(), alturaPontos(), copias, elementos()}; }

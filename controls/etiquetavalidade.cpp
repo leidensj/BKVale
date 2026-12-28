@@ -32,7 +32,7 @@ Escolha escolher(int altura)
 {
     Escolha best{4, 1, 1, 16};
     int erroMin = 1 << 30;
-    // Fonte 5 (32x48, só maiúsculas e números) apenas para letras enormes (texto livre nível 16 a 19)
+    // Fonte 5 (32x48, só maiúsculas e números) apenas para letras enormes (texto livre, letras de 25 mm ou mais)
     static const Fonte fonte5{5, 32, 48};
     QList<Fonte> fontes(std::begin(fontesPplb), std::end(fontesPplb));
     if (altura >= 200) fontes << fonte5;
@@ -155,8 +155,8 @@ QList<ElementoEtiqueta> EtiquetaValidade::elementos() const
 
 // ---------------- EtiquetaTextoLivre ----------------
 
-// Nível 0 = 18 pontos (~2,3 mm, antigo PP), nível 19 = 240 pontos (30 mm, antigo XXXXG).
-// Entre eles a letra cresce em passos iguais de (30 - 2,25) / 19 = ~1,46 mm.
+// Nível 0 = 18 pontos (~2,3 mm, antigo PP), nível TamanhoMax (29) = 240 pontos (30 mm, antigo XXXXG).
+// Entre eles a letra cresce em passos iguais de (30 - 2,25) / 29 = ~0,96 mm.
 double EtiquetaTextoLivre::alturaFonteMm(int nivel)
 {
     const double minMm = 18.0 / EtiquetaValidade::pontosPorMm;    // 2,25 mm

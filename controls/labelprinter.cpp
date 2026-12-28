@@ -98,7 +98,7 @@ LabelPrinter::LabelPrinter(QWidget* parent)
   m_size = new QSlider;
   m_size->setOrientation(Qt::Horizontal);
   m_size->setMinimum(0);
-  m_size->setMaximum(19);
+  m_size->setMaximum(29);
   m_size->setTickPosition(QSlider::TicksBothSides);
   m_size->setTickInterval(1);
   m_size->setValue(3);

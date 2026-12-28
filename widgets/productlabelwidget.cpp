@@ -22,6 +22,7 @@ ProductLabelWidget::ProductLabelWidget(QWidget *parent)
   m_refrigerated->setChecked(true);
   m_expiration = new JSpinBox();
   m_expiration->setMinimum(1);
+  m_expiration->setMaximum(9999);
   m_expiration->setSuffix(tr(" dias"));
 
   auto lstorage = new QHBoxLayout;

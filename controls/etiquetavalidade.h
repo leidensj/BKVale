@@ -79,19 +79,19 @@ struct EtiquetaValidade
     LayoutEtiqueta layout() const { return {larguraPontos(), alturaPontos(), copias, elementos()}; }
 };
 
-// Modo texto livre: um texto qualquer, com tamanho de letra de 0 a 19
+// Modo texto livre: um texto qualquer, com tamanho de letra de 0 a 29
 // e quebra automática de linha. "\n" no texto força uma nova linha.
 struct EtiquetaTextoLivre
 {
-    // Tamanho da letra: inteiro de 0 a 19. 0 = antigo PP (~2,3 mm), 19 = antigo XXXXG (~30 mm),
-    // cada nível aumenta a letra ~1,46 mm. Abaixo de 0 vira 0, acima de 19 vira 19.
+    // Tamanho da letra: inteiro de 0 a TamanhoMax (29). 0 = antigo PP (~2,3 mm), 29 = antigo XXXXG (~30 mm),
+    // cada nível aumenta a letra ~0,96 mm. Abaixo de 0 vira 0, acima de 29 vira 29.
     static constexpr int TamanhoMin = 0;
-    static constexpr int TamanhoMax = 19;
-    static constexpr int TamanhoPadrao = 1;   // ~3,7 mm, o mais perto da fonte do nome do produto
+    static constexpr int TamanhoMax = 29;   // único lugar para mudar o máximo
+    static constexpr int TamanhoPadrao = 2;   // ~4,2 mm, o mais perto da fonte do nome do produto
     enum class Alinhamento { Esquerda, Centro };
 
     QString texto;                    // espaços no começo da linha são mantidos (centralizar à mão)
-    int tamanho = TamanhoPadrao;      // 0 a 19 (valores fora são limitados na hora de gerar)
+    int tamanho = TamanhoPadrao;      // 0 a 29 (valores fora são limitados na hora de gerar)
     void setTamanho(int nivel) { tamanho = limitarTamanho(nivel); }
     Alinhamento alinhamento = Alinhamento::Esquerda;
     bool maiusculas = true;           // converte para maiúsculas, como na etiqueta de validade
